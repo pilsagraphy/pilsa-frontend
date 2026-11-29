@@ -15,6 +15,8 @@ import ScheduleDetail from '@/components/shared/calendars/ScheduleDetail';
 import ScheduleActionMenu from './ScheduleActionMenu';
 import ScheduleDeleteModal from './ScheduleDeleteModal';
 import ScheduleForm from './ScheduleForm';
+import useAuthStore from '@/stores/useAuthStore';
+import { manageableAudiences } from '@/lib/audience';
 
 // 404 = 없거나 이미 삭제된 일정. 다른 관리자가 먼저 지운 경우라 목록에 남은 카드가 유령이므로,
 // 요청은 실패했어도 목록을 다시 불러 그 카드를 치운다.
@@ -149,7 +151,13 @@ export default function AdminCalendarSection() {
           for (const startDate of repeatDates) {
             const endDate = format(addDays(parseISO(startDate), spanDays), 'yyyy-MM-dd');
             // eslint-disable-next-line no-await-in-loop
-            const one = await createEvent({ ...values, startDate, endDate, notify: values.notify && created === 0 });
+            const one = await createEvent({
+              ...values,
+              startDate,
+              endDate,
+              notify: values.notify && created === 0,
+              notifyTarget: created === 0 ? values.notifyTarget : 'NONE',
+            });
             created += 1;
             const eventId = one?.data?.eventId;
             if (eventId && newImages.length) {
@@ -249,15 +257,21 @@ export default function AdminCalendarSection() {
     }
   }, [deletingSchedule, isDeleting, refresh]);
 
+  // 수정·삭제는 다룰 수 있는 대상의 일정만 — 재학생 일정은 재학생 관리자, 동문회 전용·전체는 동문회 관리자, 레벨 3 은 전부.
+  // 못 다루는 일정은 ⋮ 를 그리지 않는다 (서버도 403). (PM 2026-11-29)
+  const memberType = useAuthStore((s) => s.memberType);
+  const adminLevel = useAuthStore((s) => s.adminLevel);
+  const manageable = React.useMemo(() => manageableAudiences(memberType, adminLevel), [memberType, adminLevel]);
   const renderScheduleAction = React.useCallback(
-    (schedule, isSelected) => (
-      <ScheduleActionMenu
-        isSelected={isSelected}
-        onEdit={() => setFormTarget({ mode: 'edit', schedule })}
-        onDelete={() => setDeletingSchedule(schedule)}
-      />
-    ),
-    []
+    (schedule, isSelected) =>
+      manageable.includes(schedule.audience ?? 'STUDENT') ? (
+        <ScheduleActionMenu
+          isSelected={isSelected}
+          onEdit={() => setFormTarget({ mode: 'edit', schedule })}
+          onDelete={() => setDeletingSchedule(schedule)}
+        />
+      ) : null,
+    [manageable]
   );
 
   const scheduleListAction = (
@@ -293,7 +307,7 @@ export default function AdminCalendarSection() {
         );
       }
 
-      return <ScheduleDetail schedule={selectedSchedule} fullWidth />;
+      return <ScheduleDetail schedule={selectedSchedule} fullWidth showAudience />;
     },
     [formTarget, closeForm, handleSubmit, isSaving, categories, hasCategoryError]
   );
@@ -302,6 +316,7 @@ export default function AdminCalendarSection() {
     <div className="mx-auto flex w-full max-w-[1016px] flex-col bg-surface px-4 py-4 sm:px-6 sm:py-7 md:p-10">
       <CalendarSection
         showSubscribe={false}
+        audienceFilter={false}
         refreshKey={refreshSignal.key}
         focusDate={refreshSignal.date}
         scheduleListAction={scheduleListAction}

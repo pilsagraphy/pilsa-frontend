@@ -7,6 +7,12 @@
 
 // 백엔드 경로(/api/user/boards/{boardId}/posts/{postId})를 미러링한다.
 // lib/notificationRoute.js 와 같은 규칙 — 서비스 워커는 앱 모듈을 import할 수 없어 여기 둔다.
+var ADMIN_TASK_ROUTES = {
+  members: '/admin/members/memberslist',
+  quotes: '/admin/quotes',
+  admin: '/admin',
+};
+
 function resolveNotificationUrl(data) {
   let url = '/students';
   if (data && data.targetType === 'post' && data.targetId != null && data.boardId != null) {
@@ -18,6 +24,9 @@ function resolveNotificationUrl(data) {
   } else if (data && data.targetType === 'event' && data.targetId != null) {
     // 새 일정 알림 — 달력이 ?eventId= 를 읽어 그 일정을 펼친다
     url = '/calendar?eventId=' + encodeURIComponent(data.targetId);
+  } else if (data && ADMIN_TASK_ROUTES[data.targetType]) {
+    // 관리자 할 일 — 졸업생 신분 변경 · 재등록 · 이 주의 문장 (lib/notificationRoute.js 와 같은 표)
+    url = ADMIN_TASK_ROUTES[data.targetType];
   }
   if (data && data.toastId != null) {
     url += (url.includes('?') ? '&' : '?') + 'toastId=' + encodeURIComponent(data.toastId);

@@ -5,6 +5,10 @@ import { toast } from '@/lib/toast';
 import { ROUTES } from '@/constants/routes';
 import { confirmDialog } from '@/stores/useDialogStore';
 import { requirePasswordBeforeUnlink } from '@/lib/requirePasswordBeforeUnlink';
+import { getErrorMessage } from '@/apis/auth';
+import useAuthStore from '@/stores/useAuthStore';
+import { canSeeAlumni } from '@/lib/audience';
+import CalendarScopeSwitches from '@/components/shared/calendars/CalendarScopeSwitches';
 import {
   getGoogleLinkStatus,
   getGoogleLinkUrl,
@@ -26,6 +30,8 @@ export default function GoogleIntegrationSection({ socialOnly = false, onCreateP
   const [calendar, setCalendar] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  // 동문회 회원·관리자는 '동문회 일정 / 재학생 일정' 을 따로 켜고 끈다 (PM 2026-11-29)
+  const canChoose = canSeeAlumni(useAuthStore((s) => s.memberType), useAuthStore((s) => s.adminLevel));
 
   useEffect(() => {
     const load = async () => {
@@ -171,7 +177,30 @@ export default function GoogleIntegrationSection({ socialOnly = false, onCreateP
         </button>
       </div>
 
-      {/* 캘린더 자동 등록 */}
+      {/* 캘린더 자동 등록 — 동문회 회원·관리자는 동문회/재학생 일정 스위치 두 줄 */}
+      {canChoose ? (
+        <div className="px-4 py-3">
+          <p className="text-[14px] font-medium leading-[1.5] tracking-[-0.02em] text-ink">
+            내 구글 캘린더에 일정 자동 등록
+          </p>
+          <p className="mt-0.5 text-[12px] leading-[1.5] tracking-[-0.02em] text-ink-3 [word-break:keep-all]">
+            {hasSyncFailure
+              ? '일부 일정을 반영하지 못했어요. 연동을 해제한 뒤 다시 켜주세요.'
+              : '받을 일정을 고르면 내 캘린더에 자동으로 들어가요. 바뀌거나 지워진 일정도 그대로 반영돼요'}
+          </p>
+          <CalendarScopeSwitches
+            provider="google"
+            calendarLabel="구글 캘린더"
+            status={calendar}
+            disabled={busy || loading}
+            onStartLink={(scopes) =>
+              goToConsent(() => getCalendarLinkUrl(ROUTES.MY_PAGE_SETTINGS, scopes), '구글 캘린더 연동을 시작하지 못했어요')
+            }
+            onUnlink={handleCalendarToggle}
+            onChanged={(scopes) => setCalendar((prev) => ({ ...prev, ...scopes }))}
+          />
+        </div>
+      ) : (
       <div className="flex items-center justify-between gap-3 px-4 py-3">
         <div className="min-w-0">
           <p className="text-[14px] font-medium leading-[1.5] tracking-[-0.02em] text-ink">
@@ -205,6 +234,7 @@ export default function GoogleIntegrationSection({ socialOnly = false, onCreateP
           />
         </button>
       </div>
+      )}
     </div>
   );
 }

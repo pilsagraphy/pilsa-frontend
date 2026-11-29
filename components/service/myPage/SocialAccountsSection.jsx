@@ -9,6 +9,9 @@ import { SOCIAL_PROVIDERS, getSocialLinkStatus, getSocialLinkUrl, unlinkSocialAc
 import { getNaverCalendarLinkUrl, getNaverCalendarStatus, unlinkNaverCalendar } from '@/apis/naverCalendar';
 import { getKakaoCalendarLinkUrl, getKakaoCalendarStatus, unlinkKakaoCalendar } from '@/apis/kakaoCalendar';
 import { confirmDialog } from '@/stores/useDialogStore';
+import useAuthStore from '@/stores/useAuthStore';
+import { canSeeAlumni } from '@/lib/audience';
+import CalendarScopeSwitches from '@/components/shared/calendars/CalendarScopeSwitches';
 
 // 네이버·카카오 — 구글 상자(GoogleIntegrationSection)처럼 제공자마다 한 상자: 계정 연결 줄 + 캘린더 줄 (PM 2026-10-13 "네이버랑 네이버 캘린더 하나로").
 // 계정 연결은 간편로그인용. 네이버 캘린더는 '새 일정 넣기'만(추가 API 뿐), 톡캘린더는 구글처럼 등록·수정·삭제 반영.
@@ -33,6 +36,8 @@ export default function SocialAccountsSection({ socialOnly = false, onCreatePass
   const [kakaoCal, setKakaoCal] = useState(null); // { linked, kakaoName, failedCount, configured }
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(null);
+  // 동문회 회원·관리자는 '동문회 일정 / 재학생 일정' 을 따로 켜고 끈다 (PM 2026-11-29)
+  const canChoose = canSeeAlumni(useAuthStore((s) => s.memberType), useAuthStore((s) => s.adminLevel));
 
   useEffect(() => {
     let alive = true;
@@ -104,10 +109,10 @@ export default function SocialAccountsSection({ socialOnly = false, onCreatePass
     }
   };
 
-  const toggleNaverCal = async () => {
+  const toggleNaverCal = async (scopes) => {
     if (busy || !naverCal) return;
     if (!naverCal.linked) {
-      await goTo(() => getNaverCalendarLinkUrl(ROUTES.MY_PAGE_SETTINGS), '네이버 캘린더 연동을 시작하지 못했어요', 'ncal');
+      await goTo(() => getNaverCalendarLinkUrl(ROUTES.MY_PAGE_SETTINGS, scopes), '네이버 캘린더 연동을 시작하지 못했어요', 'ncal');
       return;
     }
     const go = await confirmDialog('네이버 캘린더 연동을 끌까요?\n넣어 둔 일정은 네이버 캘린더에 그대로 남아요.', { confirmText: '끄기', cancelText: '취소' });
@@ -124,10 +129,10 @@ export default function SocialAccountsSection({ socialOnly = false, onCreatePass
     }
   };
 
-  const toggleKakaoCal = async () => {
+  const toggleKakaoCal = async (scopes) => {
     if (busy || !kakaoCal) return;
     if (!kakaoCal.linked) {
-      await goTo(() => getKakaoCalendarLinkUrl(ROUTES.MY_PAGE_SETTINGS), '톡캘린더 연동을 시작하지 못했어요', 'kcal');
+      await goTo(() => getKakaoCalendarLinkUrl(ROUTES.MY_PAGE_SETTINGS, scopes), '톡캘린더 연동을 시작하지 못했어요', 'kcal');
       return;
     }
     // 바깥 클릭·ESC 가 곧 '일정은 두기' 로 읽혀 취소할 길이 없었다 — 해제 여부를 먼저 묻는다 (감사 2026-10-13)
@@ -195,8 +200,24 @@ export default function SocialAccountsSection({ socialOnly = false, onCreatePass
                   : '새 일정만 내 캘린더에 넣어 드려요. 바뀐 일정은 직접 고쳐야 해요'}
             </p>
           </div>
-          <Switch on={!!naverCal?.linked} label="내 네이버 캘린더에 새 일정 넣기" disabled={busy != null || !naverCal || (!naverCal.linked && naverCal.configured === false)} onClick={toggleNaverCal} />
+          {!canChoose && (
+            <Switch on={!!naverCal?.linked} label="내 네이버 캘린더에 새 일정 넣기" disabled={busy != null || !naverCal || (!naverCal.linked && naverCal.configured === false)} onClick={() => toggleNaverCal()} />
+          )}
         </div>
+        {canChoose && (
+          <div className="px-4 pb-3">
+            <CalendarScopeSwitches
+              provider="naver"
+              calendarLabel="네이버 캘린더"
+              status={naverCal}
+              canRemoveEvents={false}
+              disabled={busy != null || !naverCal || (!naverCal.linked && naverCal.configured === false)}
+              onStartLink={(scopes) => toggleNaverCal(scopes)}
+              onUnlink={() => toggleNaverCal()}
+              onChanged={(scopes) => setNaverCal((prev) => ({ ...prev, ...scopes }))}
+            />
+          </div>
+        )}
       </div>
 
       {/* 카카오 — 계정 + 톡캘린더(자동 업데이트) */}
@@ -213,8 +234,23 @@ export default function SocialAccountsSection({ socialOnly = false, onCreatePass
                   : '동아리 일정이 내 캘린더에 자동으로 들어가요. 바뀌거나 지워진 일정도 그대로 반영돼요'}
             </p>
           </div>
-          <Switch on={!!kakaoCal?.linked} label="내 톡캘린더에 일정 자동 등록" disabled={busy != null || !kakaoCal || (!kakaoCal.linked && kakaoCal.configured === false)} onClick={toggleKakaoCal} />
+          {!canChoose && (
+            <Switch on={!!kakaoCal?.linked} label="내 톡캘린더에 일정 자동 등록" disabled={busy != null || !kakaoCal || (!kakaoCal.linked && kakaoCal.configured === false)} onClick={() => toggleKakaoCal()} />
+          )}
         </div>
+        {canChoose && (
+          <div className="px-4 pb-3">
+            <CalendarScopeSwitches
+              provider="kakao"
+              calendarLabel="톡캘린더"
+              status={kakaoCal}
+              disabled={busy != null || !kakaoCal || (!kakaoCal.linked && kakaoCal.configured === false)}
+              onStartLink={(scopes) => toggleKakaoCal(scopes)}
+              onUnlink={() => toggleKakaoCal()}
+              onChanged={(scopes) => setKakaoCal((prev) => ({ ...prev, ...scopes }))}
+            />
+          </div>
+        )}
       </div>
     </>
   );

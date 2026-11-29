@@ -92,6 +92,8 @@ export default function BoardFormModal({
   const isEdit = mode === 'edit';
 
   const [boardName, setBoardName] = useState('');
+  // 회원에게 보이는 이름 (선택) — 재학생/동문회 공지게시판을 회원에게는 둘 다 '공지게시판' 으로 (PM 2026-11-29)
+  const [memberName, setMemberName] = useState('');
   const [readScope, setReadScope] = useState('');
   // select 값은 문자열로 들고 있다가 보낼 때 숫자로 바꾼다 (Radix Select 제약)
   const [writeLevelValue, setWriteLevelValue] = useState('');
@@ -111,6 +113,7 @@ export default function BoardFormModal({
   useEffect(() => {
     if (!open) return;
     setBoardName(isEdit ? (board?.boardName ?? '') : '');
+    setMemberName(isEdit ? (board?.memberName ?? '') : '');
     setReadScope(isEdit ? (board?.readScope ?? '') : '');
     setWriteLevelValue(isEdit && board ? toWriteLevelValue(board.writeLevel) : '');
     // 새 게시판의 기본값은 '댓글·첨부·카테고리는 쓰고, 익명과 비밀댓글은 끈다' —
@@ -134,6 +137,8 @@ export default function BoardFormModal({
 
     await onSubmit?.({
       name: boardName.trim(),
+      // 비우면 지운다(= 게시판 이름 그대로 보임). 서버는 빈 문자열을 '지우기' 로 받는다
+      memberName: memberName.trim(),
       readScope,
       writeLevel: fromWriteLevelValue(writeLevelValue),
       ...flags,
@@ -174,6 +179,26 @@ export default function BoardFormModal({
             placeholder="게시판 이름을 입력하세요."
             className="h-[52px] rounded-[4px] border-line-strong text-[16px] tracking-[-0.32px] shadow-none placeholder:text-ink-4"
           />
+        </div>
+
+        <div className="flex flex-col gap-[4px]">
+          <label
+            htmlFor="board-form-member-name"
+            className="text-[12px] leading-[1.4] tracking-[-0.24px] text-ink-3"
+          >
+            회원에게 보이는 이름 (선택)
+          </label>
+          <Input
+            id="board-form-member-name"
+            value={memberName}
+            onChange={(e) => setMemberName(e.target.value)}
+            placeholder="비우면 게시판 이름 그대로"
+            maxLength={50}
+            className="h-[44px] rounded-[4px] border-line-strong text-[15px] tracking-[-0.3px] shadow-none placeholder:text-ink-4"
+          />
+          <p className="text-[11px] leading-[1.5] tracking-[-0.22px] text-ink-3 [word-break:keep-all]">
+            관리자에게는 게시판 이름이, 회원에게는 이 이름이 보여요. 예: 재학생 공지게시판 → 공지게시판
+          </p>
         </div>
 
         {/* 열람·작성 권한은 짝이라 한 줄에 나란히 — 세로로 쌓으면 모달이 길어지기만 한다 */}

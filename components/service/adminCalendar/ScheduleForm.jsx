@@ -10,11 +10,20 @@ import { DEFAULT_SCHEDULE_CATEGORY } from '@/constants/calendar';
 import DateField from '@/components/shared/DateField';
 import BoardRichEditor from '@/components/shared/board/boardWrite/BoardRichEditor';
 import BoardWriteToolbar from '@/components/shared/board/boardWrite/BoardWriteToolbar';
-import { apiUrl } from '@/lib/apiBase';
+import useEventImageUrls from '@/lib/useEventImageUrls';
 import ScheduleSelect from './ScheduleSelect';
 import { FIELD_CLASS, ScheduleFormRow } from './ScheduleFormField';
 import { createEventTemplate, deleteEventTemplate, getEventTemplates, updateEventTemplate } from '@/apis/admin/event';
 import { getErrorMessage } from '@/apis/auth';
+import useAuthStore from '@/stores/useAuthStore';
+import {
+  AUDIENCE_OPTION_LABEL,
+  NOTIFY_SIDE_LABEL,
+  eventVisibleScope,
+  manageableAudiences,
+  notifySides,
+  toNotifyTarget,
+} from '@/lib/audience';
 
 // 셀렉트 후보값.
 const pad2 = (n) => String(n).padStart(2, '0');
@@ -246,6 +255,8 @@ export default function ScheduleForm({
 
   // 이미지(첨부). 기존 것은 X 로 삭제 표시(토글), 새 파일은 확인을 누를 때 부모가 올린다 (PM, 2026-09-21)
   const existingImages = schedule?.images ?? [];
+  // 동문회 전용 일정의 이미지는 토큰을 실어 받아야 보인다 (lib/useEventImageUrls)
+  const existingImageUrls = useEventImageUrls(existingImages, schedule?.audience);
   const [removedImageIds, setRemovedImageIds] = React.useState([]);
   const [newFiles, setNewFiles] = React.useState([]); // [{ file, previewUrl }]
   const imageInputRef = React.useRef(null);
@@ -289,8 +300,39 @@ export default function ScheduleForm({
 
   // 세부 사항은 게시글과 같은 편집기(툴바 서식 · 마크다운 저장). 이미지는 위 이미지 칸이 맡으므로 본문 삽입은 끈다 (PM, 2026-09-21)
   const [contentEditor, setContentEditor] = React.useState(null);
-  // 회원 전원 알림 — 등록·수정 모두 기본 끔, 보낼 때만 관리자가 직접 켠다 (PM 2026-10-18 "디폴트로 체크 해제", 이전엔 등록 기본 켬)
-  const [notify, setNotify] = React.useState(false);
+  // 일정 대상 (PM 2026-11-29) — 재학생 관리자는 재학생 일정뿐이라 고르는 줄이 없다.
+  // 동문회 관리자는 동문회 전용 · 전체, 레벨 3 은 셋 다. 수정은 원래 대상에서 시작한다
+  const memberType = useAuthStore((st) => st.memberType);
+  const adminLevel = useAuthStore((st) => st.adminLevel);
+  const audienceOptions = React.useMemo(() => manageableAudiences(memberType, adminLevel), [memberType, adminLevel]);
+  const [audience, setAudience] = React.useState(() => schedule?.audience ?? audienceOptions[0] ?? 'STUDENT');
+  // 로그인 정보가 늦게 오면(새로고침 직후) 기본값을 다시 맞춘다 — 등록 폼만, 고를 수 없는 값일 때만
+  React.useEffect(() => {
+    if (!isCreate || !audienceOptions.length) return;
+    setAudience((prev) => (audienceOptions.includes(prev) ? prev : audienceOptions[0]));
+  }, [isCreate, audienceOptions]);
+
+  // 알림 — 보낼 쪽을 체크한다 (재학생 / 동문회, 둘 다 = 전체). 등록·수정 모두 기본 끔 (PM 2026-10-18).
+  // 레벨 1·2 는 자기 신분 쪽 하나뿐이고, 동문회 전용 일정은 동문회만 고를 수 있다 (lib/audience.js notifySides)
+  const notifyOptions = React.useMemo(
+    () => notifySides(memberType, adminLevel, eventVisibleScope(audience)),
+    [memberType, adminLevel, audience]
+  );
+  const [notifyPicked, setNotifyPicked] = React.useState(() => new Set());
+  // 대상을 바꿔 더는 못 보내는 쪽이 생기면 체크를 푼다
+  React.useEffect(() => {
+    setNotifyPicked((prev) => {
+      const next = new Set([...prev].filter((side) => notifyOptions.includes(side)));
+      return next.size === prev.size ? prev : next;
+    });
+  }, [notifyOptions]);
+  const toggleNotifySide = (side, checked) =>
+    setNotifyPicked((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(side);
+      else next.delete(side);
+      return next;
+    });
 
   // 반복 (등록 전용). 요일은 시작일의 요일로 시작한다
   const [repeat, setRepeat] = React.useState('none');
@@ -490,7 +532,9 @@ export default function ScheduleForm({
       // 이미지는 일정이 저장된 뒤 부모가 처리한다 (등록은 eventId 가 생긴 다음에야 올릴 수 있다)
       newImages: newFiles.map((item) => item.file),
       deleteImageIds: removedImageIds,
-      notify,
+      audience,
+      notify: notifyPicked.size > 0,
+      notifyTarget: toNotifyTarget(notifyPicked),
       repeatDates,
     });
   };
@@ -590,6 +634,42 @@ export default function ScheduleForm({
                   </button>
                 </>
               )}
+            </div>
+          </ScheduleFormRow>
+        )}
+
+        {/* 대상 — 고를 것이 둘 이상일 때만 (동문회 관리자 · 레벨 3). 재학생 관리자는 늘 재학생 일정이라 줄을 그리지 않는다 */}
+        {audienceOptions.length > 1 && (
+          <ScheduleFormRow label="대상">
+            <div className="flex flex-col gap-[6px]">
+              <div role="radiogroup" aria-label="일정 대상" className="flex flex-wrap gap-[6px]">
+                {audienceOptions.map((option) => {
+                  const selected = audience === option;
+                  return (
+                    <button
+                      key={option}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setAudience(option)}
+                      className={`h-[40px] rounded-[6px] border px-[14px] text-[14px] leading-[1.6] tracking-[-0.28px] transition-colors ${
+                        selected
+                          ? 'border-ink bg-inverse text-inverse-fg'
+                          : 'border-line bg-surface text-ink-2 hover:bg-surface-2'
+                      }`}
+                    >
+                      {AUDIENCE_OPTION_LABEL[option]}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[12px] leading-[1.6] tracking-[-0.24px] text-ink-3">
+                {audience === 'ALUMNI'
+                  ? '동문회 회원과 관리자에게만 보여요. 재학생과 비로그인 방문자에게는 보이지 않아요.'
+                  : audience === 'MEMBER'
+                    ? '재학생과 동문회 모두의 메인 달력에 떠요.'
+                    : "재학생 메인 달력에 떠요. 동문회 회원은 '재학생 일정도 보기'로 볼 수 있어요."}
+              </p>
             </div>
           </ScheduleFormRow>
         )}
@@ -840,13 +920,13 @@ export default function ScheduleForm({
           {/* 다른 칸과 같은 테두리 상자 안에 썸네일 격자 + 맨 끝의 점선 '추가' 칸 (PM: 더 예쁘게, 2026-09-21) */}
           <div className="flex flex-col gap-[6px]">
             <div className="flex flex-wrap gap-[10px] rounded-[6px] border border-line bg-surface p-[10px]">
-              {existingImages.map((image) => {
+              {existingImages.map((image, imageIndex) => {
                 const removed = removedImageIds.includes(image.imageId);
                 return (
                   <div key={`exist-${image.imageId}`} className="relative size-[88px]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src={apiUrl(image.url)}
+                      src={existingImageUrls[imageIndex] ?? undefined}
                       alt={image.fileName ?? ''}
                       className={`size-full rounded-[6px] object-cover ${removed ? 'opacity-30 grayscale' : ''}`}
                     />
@@ -915,18 +995,53 @@ export default function ScheduleForm({
         </ScheduleFormRow>
       </div>
 
-      {/* 아래 줄: 왼쪽에 회원 알림 체크(입력 칸 시작선에 맞춤) · 오른쪽에 취소·확인. 폰은 체크가 위로 올라간다 (PM, 2026-09-21) */}
+      {/* 아래 줄: 왼쪽에 회원 알림 체크(입력 칸 시작선에 맞춤) · 오른쪽에 취소·확인. 폰은 체크가 위로 올라간다 (PM, 2026-09-21)
+          보낼 쪽이 하나면 체크 하나('재학생 회원에게 알림 보내기'), 둘이면 '알림 보내기  □ 재학생  □ 동문회  □ 전체' */}
       <div className="mt-[22px] flex flex-col gap-[14px] md:flex-row md:items-center md:justify-between">
-        <label className="flex w-fit cursor-pointer items-center gap-[8px] md:ms-[92px]">
-          <Checkbox
-            checked={notify}
-            onCheckedChange={(next) => setNotify(next === true)}
-            className="size-5 rounded-[2px] border-line data-[state=checked]:border-ink data-[state=checked]:bg-inverse"
-          />
-          <span className="text-[14px] leading-[1.6] tracking-[-0.28px] text-ink">
-            {isCreate ? '회원 전원에게 알림 보내기' : '(수정) 알림 보내기'}
-          </span>
-        </label>
+        {notifyOptions.length === 1 && (
+          <label className="flex w-fit cursor-pointer items-center gap-[8px] md:ms-[92px]">
+            <Checkbox
+              checked={notifyPicked.has(notifyOptions[0])}
+              onCheckedChange={(next) => toggleNotifySide(notifyOptions[0], next === true)}
+              className="size-5 rounded-[2px] border-line data-[state=checked]:border-ink data-[state=checked]:bg-inverse"
+            />
+            <span className="text-[14px] leading-[1.6] tracking-[-0.28px] text-ink">
+              {`${isCreate ? '' : '(수정) '}${NOTIFY_SIDE_LABEL[notifyOptions[0]]} 회원에게 알림 보내기`}
+            </span>
+          </label>
+        )}
+        {notifyOptions.length > 1 && (
+          <div
+            role="group"
+            aria-label="알림 보낼 회원"
+            className="flex flex-wrap items-center gap-x-[16px] gap-y-[8px] md:ms-[92px]"
+          >
+            <span className="text-[14px] leading-[1.6] tracking-[-0.28px] text-ink">
+              {isCreate ? '알림 보내기' : '(수정) 알림 보내기'}
+            </span>
+            {notifyOptions.map((side) => (
+              <label key={side} className="flex cursor-pointer items-center gap-[6px]">
+                <Checkbox
+                  checked={notifyPicked.has(side)}
+                  onCheckedChange={(next) => toggleNotifySide(side, next === true)}
+                  className="size-5 rounded-[2px] border-line data-[state=checked]:border-ink data-[state=checked]:bg-inverse"
+                />
+                <span className="text-[14px] leading-[1.6] tracking-[-0.28px] text-ink">{NOTIFY_SIDE_LABEL[side]}</span>
+              </label>
+            ))}
+            {/* 전체 = 재학생 + 동문회. 누르면 둘 다 켜고 끈다 (PM: 재학생 / 동문회 / 전체 회원 알림) */}
+            <label className="flex cursor-pointer items-center gap-[6px]">
+              <Checkbox
+                checked={notifyPicked.size === notifyOptions.length}
+                onCheckedChange={(next) => setNotifyPicked(next === true ? new Set(notifyOptions) : new Set())}
+                className="size-5 rounded-[2px] border-line data-[state=checked]:border-ink data-[state=checked]:bg-inverse"
+              />
+              <span className="text-[14px] leading-[1.6] tracking-[-0.28px] text-ink">전체</span>
+            </label>
+          </div>
+        )}
+        {/* 보낼 쪽이 없으면(권한 밖) 왼쪽 자리만 비워 버튼은 오른쪽에 그대로 */}
+        {notifyOptions.length === 0 && <span className="hidden md:block" />}
 
       {/* 폰: 취소 왼쪽 끝 · 확인 오른쪽 끝. PC: 둘 다 오른쪽에 나란히 (PM, 2026-09-20) */}
       <div className="flex items-center justify-between gap-[12px] md:justify-end">

@@ -4,7 +4,8 @@ import axiosInstance from '@/apis/axiosInstance';
 // 함수 이름에 Admin 을 붙인다. 사용자용 게시판 목록(apis/board.js)과 호출부에서 헷갈리지 않게 하기 위함이다.
 
 // 1. 게시판 목록 (GET /api/admin/boards) [ADMIN]
-//    응답: [{ boardId, boardName, postCount, readScope, writeLevel, displayOrder }]
+//    응답: [{ boardId, boardName, memberName, postCount, readScope, writeLevel, displayOrder }]
+//    memberName — 회원에게 보이는 이름 (없으면 null = boardName 그대로). 관리자는 boardName, 회원은 memberName (PM 2026-11-29)
 // readScope: MEMBER(재학생+졸업생) | STUDENT(재학생) | ALUMNI(졸업생)
 // writeLevel: 0~3 (0 은 일반회원을 의미)
 // displayOrder 가 게시판 표시 순서다. 정렬 여부는 화면에서 판단한다
@@ -14,7 +15,7 @@ export const getAdminBoards = async () => {
 };
 
 // 2. 게시판 생성 (POST /api/admin/boards) [ADMIN]
-//    요청: { name, readScope, writeLevel }
+//    요청: { name, memberName?, readScope, writeLevel }
 //    응답: 201 { boardId, boardName, postCount, readScope, writeLevel, displayOrder }
 // 생성 즉시 /api/boards/{id}/** 가 동작한다 (코드 수정 불필요)
 // 실패: 409 { message: '이미 존재하는 게시판 이름입니다.' }
@@ -24,7 +25,7 @@ export const createAdminBoard = async (payload) => {
 };
 
 // 3. 게시판 수정 (PATCH /api/admin/boards/{boardId}) [ADMIN]
-//    요청: 전달한 필드만 수정 — name, readScope, writeLevel, displayOrder,
+//    요청: 전달한 필드만 수정 — name, memberName(빈 문자열 = 지우기), readScope, writeLevel, displayOrder,
 //          allowComment, allowAttachment, categoryMode, defaultCategoryId,
 //          allowAnonymous, allowPrivateComment
 //    응답: { boardId, boardName, postCount, readScope, writeLevel, displayOrder,

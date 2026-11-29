@@ -2,29 +2,10 @@
 
 import * as React from 'react';
 import { DayPicker } from 'react-day-picker';
-import { ChevronLeft, ChevronRight, ChevronDown } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ko } from 'date-fns/locale';
 
 const EN_WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-
-function SelectWithChevron({ value, onChange, children, ariaLabel }) {
-  return (
-    <div className="relative inline-flex items-center">
-      <select
-        value={value}
-        onChange={onChange}
-        aria-label={ariaLabel}
-        className="h-8 cursor-pointer bg-transparent pr-4 text-[14px] font-normal text-ink appearance-none outline-none sm:h-9 sm:text-[16px]"
-      >
-        {children}
-      </select>
-      <ChevronDown
-        className="pointer-events-none absolute right-0 h-3.5 w-3.5 text-ink-2"
-        strokeWidth={1.5}
-      />
-    </div>
-  );
-}
 
 // 일정 막대에 쓰는 modifier 이름 → 클래스. 막대 CSS가 이 파일에 있으므로 매핑도 여기서 들고 있는다.
 // CalendarSection이 modifiers로 scheduleDay · scheduleActive · scheduleStart · scheduleEnd를 넘기면 된다.
@@ -76,24 +57,8 @@ export function Calendar({
     setMonth(d);
   };
 
-  const handleChangeMonth = (e) => {
-    const d = new Date(month);
-    d.setMonth(Number(e.target.value));
-    setMonth(d);
-  };
-
-  const handleChangeYear = (e) => {
-    const d = new Date(month);
-    d.setFullYear(Number(e.target.value));
-    setMonth(d);
-  };
-
   const m = month.getMonth();
   const y = month.getFullYear();
-
-  const years = [];
-  // 최근 연도가 위로 (PM 2026-10-12 "2027년이 더 위로")
-  for (let yy = y + 20; yy >= y - 20; yy -= 1) years.push(yy);
 
   const currentMonth = month.getMonth();
   const currentYear = month.getFullYear();
@@ -226,51 +191,41 @@ export function Calendar({
         }
       `}</style>
 
-      {/* 960px 미만에서는 달력이 컨테이너 폭을 다 쓰므로 머리줄도 같은 폭 — 화살표가 격자 양 끝에 온다 */}
-      <div className="relative mx-auto w-full pb-2 pt-1 min-[960px]:max-w-[336px]">
+      {/* 머리줄: ‹ 2026년 11월 › 오늘 — 월·년 드롭다운을 없애고 좌우 화살표로만 넘긴다 (PM 2026-11-29 "드롭박스 말고 화살표").
+          화살표를 글자 바로 옆에 두고 누르는 자리를 32px 로 키워 폰에서도 잘 눌리게 한다. 글자 폭을 고정해 넘길 때 화살표가 흔들리지 않는다 */}
+      <div className="mx-auto flex w-full items-center justify-center gap-[2px] pb-2 pt-1 sm:gap-1 min-[960px]:max-w-[336px]">
         <button
           type="button"
           onClick={goPrev}
           aria-label="이전 달"
-          className="absolute left-0 top-1/2 -translate-y-1/2 p-0.5 text-ink hover:opacity-70 sm:p-1 min-[960px]:left-[-10px]"
+          className="grid size-8 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-surface-2 sm:size-9"
         >
-          <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={1.25} />
+          <ChevronLeft className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={1.5} />
         </button>
 
-        <div className="flex items-center justify-center gap-6 sm:gap-14">
-          <SelectWithChevron value={m} onChange={handleChangeMonth} ariaLabel="월 선택">
-            {Array.from({ length: 12 }).map((_, i) => (
-              <option key={i} value={i}>
-                {i + 1}월
-              </option>
-            ))}
-          </SelectWithChevron>
-
-          <SelectWithChevron value={y} onChange={handleChangeYear} ariaLabel="년 선택">
-            {years.map((yy) => (
-              <option key={yy} value={yy}>
-                {yy}년
-              </option>
-            ))}
-          </SelectWithChevron>
-
-          {/* 오늘로 — 다른 달을 보다가 한 번에 돌아온다 (PM, 2026-09-21) */}
-          <button
-            type="button"
-            onClick={goToday}
-            className="rounded-[4px] border border-line px-[8px] py-[2px] text-[12px] leading-[1.6] text-ink-2 transition-colors hover:bg-surface-2 sm:text-[13px]"
-          >
-            오늘
-          </button>
-        </div>
+        <span
+          aria-live="polite"
+          className="min-w-[104px] text-center text-[15px] font-medium tabular-nums tracking-[-0.3px] text-ink sm:min-w-[124px] sm:text-[17px]"
+        >
+          {y}년 {m + 1}월
+        </span>
 
         <button
           type="button"
           onClick={goNext}
           aria-label="다음 달"
-          className="absolute right-0 top-1/2 -translate-y-1/2 p-0.5 text-ink hover:opacity-70 sm:p-1 min-[960px]:right-[-10px]"
+          className="grid size-8 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-surface-2 sm:size-9"
         >
-          <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={1.25} />
+          <ChevronRight className="h-[18px] w-[18px] sm:h-5 sm:w-5" strokeWidth={1.5} />
+        </button>
+
+        {/* 오늘로 — 다른 달을 보다가 한 번에 돌아온다 (PM, 2026-09-21) */}
+        <button
+          type="button"
+          onClick={goToday}
+          className="ms-[6px] shrink-0 rounded-[4px] border border-line px-[8px] py-[2px] text-[12px] leading-[1.6] text-ink-2 transition-colors hover:bg-surface-2 sm:ms-[10px] sm:text-[13px]"
+        >
+          오늘
         </button>
       </div>
 
@@ -289,7 +244,7 @@ export function Calendar({
         components={{ Day: CustomDay }}
         // v9 키만 사용한다. v8 키(caption · table · head_row · head_cell · cell)는
         // 조용히 무시되므로 남겨두면 죽은 코드가 된다.
-        // 월 · 년은 위쪽 커스텀 select로 직접 그리므로 기본 캡션과 nav는 숨긴다.
+        // 월 · 년과 화살표는 위쪽 머리줄에서 직접 그리므로 기본 캡션과 nav는 숨긴다.
         classNames={{
           caption_label: 'hidden',
           nav: 'hidden',

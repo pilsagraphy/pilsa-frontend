@@ -202,6 +202,13 @@ export default function BoardSection({ boardId }) {
         rememberList(key, { posts: nextPosts, totalPages: nextTotal });
       } catch (error) {
         if (isIgnore) return;
+        // 비로그인 때 '공지게시판'(재학생 쪽)을 누르고 동문회 회원으로 로그인해 돌아오면 403 과 함께
+        // 같은 이름으로 보이는 내 쪽 게시판 번호가 온다 — 그쪽으로 옮겨 준다 (PM 2026-11-29)
+        const redirectBoardId = error?.response?.status === 403 ? error.response.data?.redirectBoardId : null;
+        if (redirectBoardId) {
+          router.replace(ROUTES.BOARD(redirectBoardId));
+          return;
+        }
         setPosts([]);
         setTotalPages(1);
         setErrorMessage(getErrorMessage(error, '게시글을 불러오지 못했습니다.'));
@@ -215,7 +222,7 @@ export default function BoardSection({ boardId }) {
     return () => {
       isIgnore = true;
     };
-  }, [boardId, currentPage, sortOrder, searchKeyword, category, rememberList]);
+  }, [boardId, currentPage, sortOrder, searchKeyword, category, rememberList, router]);
 
   // 게시판 정책(플래그)이 확정되기 전에 화면을 그리면
   // 제목이 비고 글쓰기 버튼·카테고리·댓글 열이 '없는 게시판'처럼 보인다.

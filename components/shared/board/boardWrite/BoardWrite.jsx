@@ -9,6 +9,8 @@ import useDraftStore from '@/stores/useDraftStore';
 import { createBoardPost } from '@/apis/board';
 import { uploadFile } from '@/apis/file';
 import { getErrorMessage } from '@/apis/auth';
+import useAuthStore from '@/stores/useAuthStore';
+import { pinnedNotifyState } from '@/lib/audience';
 import { ROUTES } from '@/constants/routes';
 import AppLoading from '@/components/common/AppLoading';
 import { AUTO_SAVE_INTERVAL_MS, buildDraftBody, draftSignature, isDraftEmpty } from '@/lib/draft';
@@ -33,6 +35,7 @@ export default function BoardWrite({ boardId }) {
     categoryId,
     isAnonymous,
     notifyPinned,
+    notifyPinnedSides,
     files,
     draftId,
     draftAttachments,
@@ -112,8 +115,13 @@ export default function BoardWrite({ boardId }) {
       formData.append('title', title.trim());
       formData.append('content', content.trim());
       if (categoryId) formData.append('categoryId', String(categoryId));
-      // '중요' 글 알림 여부 — 서버는 중요가 아니면 무시한다
-      if (categoryId) formData.append('notify', String(Boolean(notifyPinned)));
+      // '중요' 글 알림 — 보낼 쪽(재학생/동문회/전체). 서버는 중요가 아니면 무시한다
+      if (categoryId) {
+        const { memberType, adminLevel } = useAuthStore.getState();
+        const { target } = pinnedNotifyState(board, memberType, adminLevel, notifyPinned, notifyPinnedSides);
+        formData.append('notify', String(target !== 'NONE'));
+        formData.append('notifyTarget', target);
+      }
       if (board?.allowAnonymous) formData.append('isAnonymous', String(Boolean(isAnonymous)));
       if (board?.allowAttachment) {
         // 임시저장을 거친 첨부는 이미 서버에 올라가 있다 → id 로 연결한다

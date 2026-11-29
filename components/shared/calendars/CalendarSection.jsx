@@ -23,6 +23,11 @@ import { CALENDAR_COLUMN_MAX_W } from '@/components/shared/calendars/calendarLay
 import ScheduleActionMenu from '@/components/service/adminCalendar/ScheduleActionMenu';
 import useAuthStore from '@/stores/useAuthStore';
 import { ROUTES } from '@/constants/routes';
+import { Checkbox } from '@/components/ui/checkbox';
+import { isMySideSchedule, otherSideToggle } from '@/lib/audience';
+
+// '재학생 일정도 보기' 체크 기억 — 계정마다 따로 (같은 기기를 다른 회원이 쓸 수 있다)
+const showOtherKey = (userId) => `pilsa:calendarShowOther:${userId}`;
 
 function isDateIncludedInSchedule(date, schedule) {
   return isWithinInterval(startOfDay(date), {
@@ -82,6 +87,9 @@ export default function CalendarSection({
   showSubscribe = true,
   // 제목을 누르면 갈 곳 (관리자 홈 → 일정 달력 관리). 없으면 그냥 글자
   titleHref = null,
+  // 내 쪽(재학생/동문회) 일정 + 전체 일정만 기본으로 보이고, 다른 쪽은 체크박스로 (PM 2026-11-29).
+  // 관리자 달력 관리 화면은 끈다 — 관리하는 화면이라 전부 보여야 한다
+  audienceFilter = true,
 }) {
   const [currentMonth, setCurrentMonth] = React.useState(new Date());
   const [apiResponse, setApiResponse] = React.useState(response ?? null);
@@ -92,6 +100,39 @@ export default function CalendarSection({
   const [selectedScheduleId, setSelectedScheduleId] = React.useState(null);
   // '이 일정만 담기' 대상 (null 이면 닫힘)
   const [addTarget, setAddTarget] = React.useState(null);
+
+  // 로그인 상태 — 동문회 전용 일정은 토큰이 있어야 내려오므로, 세션 복원·로그인·로그아웃 뒤에 다시 불러야 한다
+  const memberType = useAuthStore((s) => s.memberType);
+  const adminLevel = useAuthStore((s) => s.adminLevel);
+  const userId = useAuthStore((s) => s.user?.userId ?? null);
+  const authKey = `${userId ?? ''}|${memberType ?? ''}|${adminLevel ?? 0}`;
+
+  // '재학생 일정도 보기'(동문회 회원) · '동문회 일정도 보기'(재학생 관리자). 일반 재학생·비로그인은 없다
+  const otherSide = audienceFilter ? otherSideToggle(memberType, adminLevel) : null;
+  const [showOther, setShowOther] = React.useState(false);
+  // 알림으로 다른 쪽 일정에 들어오면 이번만 펼쳐 보인다 (기억하지 않는다)
+  const [revealOther, setRevealOther] = React.useState(false);
+  React.useEffect(() => {
+    if (!userId) {
+      setShowOther(false);
+      return;
+    }
+    try {
+      setShowOther(window.localStorage.getItem(showOtherKey(userId)) === '1');
+    } catch {
+      setShowOther(false);
+    }
+  }, [userId]);
+  const handleShowOtherChange = (next) => {
+    const value = next === true;
+    setShowOther(value);
+    if (!value) setRevealOther(false);
+    try {
+      if (userId) window.localStorage.setItem(showOtherKey(userId), value ? '1' : '0');
+    } catch {
+      /* 저장 못 해도 이번 화면에서는 그대로 쓴다 */
+    }
+  };
 
   // 조회 단위는 'yyyy-MM'이므로 이걸 기준으로 삼는다.
   // currentMonth(Date)를 그대로 쓰면 같은 달 안에서 날짜만 바뀌어도 재조회가 돌아,
@@ -151,14 +192,22 @@ export default function CalendarSection({
     return () => {
       isMounted = false;
     };
-  }, [currentYearMonth, response, refreshKey]);
+  }, [currentYearMonth, response, refreshKey, authKey]);
 
   // 조회에 실패하면 목 데이터로 메꾸지 않는다. 성공한 화면과 구분이 안 되기 때문에
   // 목록이 실패 문구를 그린다. (hasFetchError → MonthlyScheduleList)
   const data = apiResponse;
 
   // ?? [] 를 그대로 두면 렌더마다 새 배열이 되어 아래 useEffect가 매번 다시 돈다.
-  const schedules = React.useMemo(() => data?.data ?? [], [data]);
+  // 다른 쪽 일정은 체크박스를 켰을 때만 — 달력 막대 · 오늘 일정 · 월별 일정이 전부 이 목록을 쓴다
+  const includeOther = showOther || revealOther;
+  const schedules = React.useMemo(() => {
+    const all = data?.data ?? [];
+    if (!audienceFilter) return all;
+    return all.filter((schedule) => includeOther || isMySideSchedule(schedule.audience, memberType));
+  }, [data, audienceFilter, includeOther, memberType]);
+  // 대상 꼬리표 — 관리자이거나 양쪽 일정을 섞어 볼 때만 (한쪽만 볼 때는 다 같은 쪽이라 군더더기)
+  const showAudience = adminLevel >= 1 || (Boolean(otherSide) && includeOther);
 
   React.useEffect(() => {
     // 불러오는 중에는 목록이 잠깐 비므로 선택을 건드리지 않는다.
@@ -233,6 +282,8 @@ export default function CalendarSection({
     getEvent(eventId)
       .then((schedule) => {
         if (!alive || !schedule?.startDate) return;
+        // 다른 쪽 일정으로 들어왔으면(체크박스가 꺼져 있어도) 이번만 보이게 한다
+        if (!isMySideSchedule(schedule.audience, useAuthStore.getState().memberType)) setRevealOther(true);
         const start = startOfDay(parseISO(schedule.startDate));
         setCurrentMonth(start);
         setSelectedDate(start);
@@ -292,7 +343,6 @@ export default function CalendarSection({
   // 선택된 카드는 배경이 어두워서(#454545) 마우스를 올렸을 때 검정으로 바뀌면 사라졌다 → 흰색 유지 (PM, 2026-09-21)
   // 관리자가 회원 달력(메인·일정 달력)을 볼 때는 + 옆에 ⋮ 를 더 두어 관리자 화면의 수정·삭제로 바로 간다 (테스터 요청, 10/10)
   const router = useRouter();
-  const adminLevel = useAuthStore((s) => s.adminLevel);
   const isAdmin = adminLevel >= 1;
   const adminHref = (schedule, action) =>
     `${ROUTES.ADMIN_CALENDAR}?scheduleId=${schedule.scheduleId}&date=${schedule.startDate}${action ? `&action=${action}` : ''}`;
@@ -327,6 +377,20 @@ export default function CalendarSection({
     </span>
   );
 
+  // '재학생 일정도 보기' 체크 — 넓은 화면은 제목 줄, 폰은 그 아래 줄 (같은 상태를 두 자리에서 그린다)
+  const otherSideCheckbox = otherSide ? (
+    <label className="flex shrink-0 cursor-pointer items-center gap-[6px]">
+      <Checkbox
+        checked={showOther}
+        onCheckedChange={handleShowOtherChange}
+        className="size-[18px] rounded-[2px] border-line data-[state=checked]:border-ink data-[state=checked]:bg-inverse"
+      />
+      <span className="whitespace-nowrap text-[13px] leading-[1.6] tracking-[-0.26px] text-ink-2 sm:text-[14px]">
+        {otherSide.label}
+      </span>
+    </label>
+  ) : null;
+
   return (
     <section
       className={`mx-auto flex w-full flex-col gap-6 sm:gap-8 lg:gap-[40px] ${CALENDAR_COLUMN_MAX_W}`}
@@ -340,12 +404,19 @@ export default function CalendarSection({
             <h2>일정 달력</h2>
           </Link>
         ) : (
-          <h2 className="text-[20px] font-semibold tracking-[-0.48px] text-ink sm:text-[24px]">
+          <h2 className="whitespace-nowrap text-[20px] font-semibold tracking-[-0.48px] text-ink sm:text-[24px]">
             일정 달력
           </h2>
         )}
-        {showSubscribe && <CalendarSubscribeButton />}
+        {(otherSide || showSubscribe) && (
+          <div className="flex min-w-0 items-center gap-[16px]">
+            {/* 넓은 화면은 제목 줄에 — 폰은 제목이 두 줄로 밀려서 아래 줄로 내린다 */}
+            {otherSide && <div className="hidden sm:flex">{otherSideCheckbox}</div>}
+            {showSubscribe && <CalendarSubscribeButton />}
+          </div>
+        )}
       </div>
+      {otherSide && <div className="-mt-3 flex justify-end sm:hidden">{otherSideCheckbox}</div>}
 
       {/* 달력 왼쪽 · 월별 일정 오른쪽.
           사이드바가 tablet(768px)부터 240px를 가져가므로 본문 폭은 늘 뷰포트보다 240px 좁다.
@@ -439,6 +510,7 @@ export default function CalendarSection({
             renderAction={renderScheduleAction ?? renderAddAction}
             scrollable={scrollableScheduleList}
             visibleCount={scheduleListVisibleCount}
+            showAudience={showAudience}
           />
         </div>
       </div>
@@ -449,7 +521,7 @@ export default function CalendarSection({
       {renderDetail ? (
         renderDetail(selectedSchedule)
       ) : (
-        <ScheduleDetail schedule={selectedSchedule} />
+        <ScheduleDetail schedule={selectedSchedule} showAudience={showAudience} />
       )}
       <AddSingleEventDialog
         schedule={addTarget}

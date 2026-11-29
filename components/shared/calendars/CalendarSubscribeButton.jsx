@@ -12,6 +12,7 @@ import { loginUrlWithReturnTo } from '@/lib/returnTo';
 import { getCalendarLinkStatus, getCalendarLinkUrl } from '@/apis/google';
 import { getNaverCalendarLinkUrl, getNaverCalendarStatus } from '@/apis/naverCalendar';
 import { getKakaoCalendarLinkUrl, getKakaoCalendarStatus } from '@/apis/kakaoCalendar';
+import { canSeeAlumni } from '@/lib/audience';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -99,6 +100,11 @@ function BrandButton({ option, children, sub, onClick, disabled }) {
 export default function CalendarSubscribeButton() {
   const router = useRouter();
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
+  const memberType = useAuthStore((s) => s.memberType);
+  const adminLevel = useAuthStore((s) => s.adminLevel);
+  // 동문회 회원·관리자는 받을 일정(동문회 / 재학생)을 고른다 — 기본은 내 쪽만 (PM 2026-11-29)
+  const canChoose = isLoggedIn && canSeeAlumni(memberType, adminLevel);
+  const [scopes, setScopes] = useState({ student: true, alumni: false });
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [onIOS, setOnIOS] = useState(false);
@@ -128,6 +134,7 @@ export default function CalendarSubscribeButton() {
 
   const handleOpen = async () => {
     setPick(null);
+    setScopes(memberType === 'ALUMNI' ? { student: false, alumni: true } : { student: true, alumni: false });
     setOpen(true);
     if (!isLoggedIn) return;
     setGoogle(undefined);
@@ -160,7 +167,7 @@ export default function CalendarSubscribeButton() {
     setBusy(true);
     try {
       const fetchUrl = which === 'naver' ? getNaverCalendarLinkUrl : which === 'kakao' ? getKakaoCalendarLinkUrl : getCalendarLinkUrl;
-      const url = await fetchUrl(ROUTES.CALENDAR);
+      const url = await fetchUrl(ROUTES.CALENDAR, canChoose ? scopes : undefined);
       if (!url) throw new Error('authorizeUrl 없음');
       window.location.href = url;
     } catch (err) {
@@ -201,7 +208,8 @@ export default function CalendarSubscribeButton() {
           <BrandButton
             key={o.key}
             option={o}
-            sub={o.note}
+            // 아이폰 구독은 로그인 없이 애플 서버가 가져가는 공개 주소라 동문회 전용 일정이 들어가지 않는다
+            sub={o.key === 'ios' && canChoose ? '재학생·전체 일정만 (동문회 전용은 빠져요)' : o.note}
             onClick={() => {
               if (o.key === 'ios') {
                 // webcal:// 은 OS 가 캘린더 앱으로 넘긴다
@@ -225,10 +233,15 @@ export default function CalendarSubscribeButton() {
     const who = pick === 'google' ? s?.googleEmail : pick === 'naver' ? s?.naverEmail : s?.kakaoName;
     if (linked) {
       title = `${o.calendarLabel}는 이미 구독 중이에요`;
+      // 동문회 회원·관리자는 지금 받는 쪽을 함께 알려 준다 (바꾸는 곳은 마이페이지 → 설정)
+      const receiving = canChoose
+        ? [s?.syncAlumni ? '동문회 일정' : null, s?.syncStudent ? '재학생 일정' : null].filter(Boolean).join(' · ')
+        : '';
+      const receivingText = receiving ? `지금 받는 일정: ${receiving}. ` : '';
       body =
         pick === 'naver'
-          ? `${who ? `${who} ` : ''}네이버 캘린더에 새 일정이 생길 때마다 넣어 드려요. 네이버는 일정 추가만 되는 서비스라 바뀌거나 지워진 일정은 직접 고쳐야 해요. 연동 관리는 마이페이지 → 설정에서.`
-          : `${who ? `${who} ` : ''}${o.calendarLabel}에 새 일정·변경·삭제가 자동으로 반영돼요 (반영까지 최대 10분). 연동 관리는 마이페이지 → 설정에서.`;
+          ? `${who ? `${who} ` : ''}네이버 캘린더에 새 일정이 생길 때마다 넣어 드려요. 네이버는 일정 추가만 되는 서비스라 바뀌거나 지워진 일정은 직접 고쳐야 해요. ${receivingText}연동 관리는 마이페이지 → 설정에서.`
+          : `${who ? `${who} ` : ''}${o.calendarLabel}에 새 일정·변경·삭제가 자동으로 반영돼요 (반영까지 최대 10분). ${receivingText}연동 관리는 마이페이지 → 설정에서.`;
       footer = null; // 이미 구독 중 — 확인 버튼 없이 아래 "다른 캘린더 고르기 · 닫기" 만 (PM 2026-10-13)
     } else {
       title = `${o.calendarLabel}에 구독할까요?`;
@@ -238,10 +251,31 @@ export default function CalendarSubscribeButton() {
           : pick === 'kakao'
             ? '카카오 계정에서 톡캘린더 권한을 허용하면 동아리 일정이 내 톡캘린더에 자동으로 들어가요. 바뀐 일정도 반영되고, 최대 10분 걸려요. 간편로그인 연결과는 별개예요.'
             : '네이버 계정에서 캘린더 권한을 허용하면 새 동아리 일정이 내 네이버 캘린더에 들어가요. 바뀐 일정은 직접 고쳐야 해요. 간편로그인 연결과는 별개예요.';
+      const nothingPicked = canChoose && !scopes.student && !scopes.alumni;
       footer = (
-        <BrandButton option={o} onClick={() => startConsent(pick)} disabled={busy || loadingOf(pick)}>
-          {busy ? `${o.label}로 이동 중…` : `${o.calendarLabel} 구독하기`}
-        </BrandButton>
+        <div className="flex flex-col gap-[12px]">
+          {canChoose && (
+            <div role="group" aria-label="받을 일정" className="flex flex-col gap-[6px] rounded-[6px] bg-surface-2 px-[14px] py-[10px]">
+              <span className="text-[12px] leading-[1.5] tracking-[-0.24px] text-ink-3">받을 일정 (전체 일정은 어느 쪽이든 들어가요)</span>
+              <div className="flex flex-wrap gap-x-[18px] gap-y-[6px]">
+                {(memberType === 'ALUMNI' ? ['alumni', 'student'] : ['student', 'alumni']).map((key) => (
+                  <label key={key} className="flex cursor-pointer items-center gap-[6px]">
+                    <input
+                      type="checkbox"
+                      checked={scopes[key]}
+                      onChange={(e) => setScopes((prev) => ({ ...prev, [key]: e.target.checked }))}
+                      className="h-[16px] w-[16px] cursor-pointer accent-ink"
+                    />
+                    <span className="text-[14px] tracking-[-0.28px] text-ink">{key === 'alumni' ? '동문회 일정' : '재학생 일정'}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          <BrandButton option={o} onClick={() => startConsent(pick)} disabled={busy || loadingOf(pick) || nothingPicked}>
+            {busy ? `${o.label}로 이동 중…` : nothingPicked ? '받을 일정을 골라 주세요' : `${o.calendarLabel} 구독하기`}
+          </BrandButton>
+        </div>
       );
     }
   }

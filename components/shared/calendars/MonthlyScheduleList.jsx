@@ -27,6 +27,7 @@ export default function MonthlyScheduleList({
   renderAction,
   scrollable = true,
   visibleCount = null,
+  showAudience = false,
 }) {
   if (isLoading) {
     return (
@@ -83,6 +84,7 @@ export default function MonthlyScheduleList({
             isSelected={selectedId === schedule.scheduleId}
             onClick={onSelect}
             renderAction={renderAction}
+            showAudience={showAudience}
           />
         ))}
       </div>
