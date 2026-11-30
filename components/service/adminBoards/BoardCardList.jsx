@@ -3,7 +3,7 @@
 import { GripVertical } from 'lucide-react';
 
 import usePressDrag from '@/hooks/usePressDrag';
-import { getReadScopeLabel, getWriteLevelLabel } from '@/constants/adminBoards';
+import { getReadScopeLabel, getWriteLevelLabel, isNoticeBoard } from '@/constants/adminBoards';
 
 // 좁은 화면의 게시판 목록.
 //
@@ -101,8 +101,8 @@ export default function BoardCardList({
               {/* 공지사항은 지울 수 없다 — 버튼은 두되 눌리지 않게 (서버도 막는다) */}
               <button
                 type="button"
-                disabled={disabled || board.boardName === '공지사항'}
-                title={board.boardName === '공지사항' ? '공지사항 게시판은 삭제할 수 없어요' : undefined}
+                disabled={disabled || isNoticeBoard(board)}
+                title={isNoticeBoard(board) ? '공지사항 게시판은 삭제할 수 없어요' : undefined}
                 onClick={() => onDelete?.(board)}
                 className="ml-auto rounded-[4px] border border-ink bg-inverse px-3 py-[5px] text-[13px] leading-[1.6] text-inverse-fg disabled:border-line disabled:bg-surface-3"
               >

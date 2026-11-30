@@ -13,6 +13,7 @@ import { getCalendarLinkStatus, getCalendarLinkUrl } from '@/apis/google';
 import { getNaverCalendarLinkUrl, getNaverCalendarStatus } from '@/apis/naverCalendar';
 import { getKakaoCalendarLinkUrl, getKakaoCalendarStatus } from '@/apis/kakaoCalendar';
 import { canSeeAlumni } from '@/lib/audience';
+import { createIcsFeed, getIcsFeed, icsWebcalUrl } from '@/apis/calendarScope';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -114,6 +115,8 @@ export default function CalendarSubscribeButton() {
   const [google, setGoogle] = useState(undefined);
   const [naver, setNaver] = useState(undefined);
   const [kakao, setKakao] = useState(undefined);
+  // 아이폰 '내 전용 구독 주소' 상태 (로그인했을 때만). 비로그인은 예전처럼 공개 주소로 바로 구독한다
+  const [ics, setIcs] = useState(undefined);
 
   useEffect(() => {
     setOnIOS(isIOS());
@@ -143,6 +146,25 @@ export default function CalendarSubscribeButton() {
     getCalendarLinkStatus().then(setGoogle).catch(() => setGoogle(null));
     getNaverCalendarStatus().then(setNaver).catch(() => setNaver(null));
     getKakaoCalendarStatus().then(setKakao).catch(() => setKakao(null));
+    setIcs(undefined);
+    getIcsFeed().then(setIcs).catch(() => setIcs(null));
+  };
+
+  // 아이폰 — 로그인한 회원은 전용 주소로 구독한다 (동문회 일정도 받고, 졸업해도 다시 구독할 필요가 없다. PM 2026-11-30)
+  const startIcs = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const data = ics?.linked ? ics : await createIcsFeed(canChoose ? scopes : undefined);
+      if (!data?.feedPath) throw new Error('feedPath 없음');
+      setIcs(data);
+      window.location.href = icsWebcalUrl(data.feedPath);
+      setOpen(false);
+    } catch (err) {
+      toast.error(err?.response?.data?.message ?? '아이폰 캘린더 구독을 시작하지 못했어요');
+    } finally {
+      setBusy(false);
+    }
   };
 
   // 계정 선택 화면에서 뒤로 가기로 돌아오면 브라우저가 이 화면을 그대로 복원해 busy 가 켜진 채 남는다 (테스터 제보, 2026-09-27)
@@ -183,7 +205,7 @@ export default function CalendarSubscribeButton() {
     setOpen(false);
   };
 
-  const statusOf = { google, naver, kakao };
+  const statusOf = { google, naver, kakao, ios: ics };
   const linkedOf = (key) => !!statusOf[key]?.linked;
   const loadingOf = (key) => statusOf[key] === undefined;
 
@@ -208,11 +230,11 @@ export default function CalendarSubscribeButton() {
           <BrandButton
             key={o.key}
             option={o}
-            // 아이폰 구독은 로그인 없이 애플 서버가 가져가는 공개 주소라 동문회 전용 일정이 들어가지 않는다
-            sub={o.key === 'ios' && canChoose ? '재학생·전체 일정만 (동문회 전용은 빠져요)' : o.note}
+            // 아이폰은 로그인했으면 내 전용 주소(동문회 일정까지, 졸업해도 그대로), 비로그인은 공개 주소(재학생·전체 일정)
+            sub={o.key === 'ios' && isLoggedIn ? '내 전용 주소로 구독 · 졸업해도 그대로' : o.note}
             onClick={() => {
-              if (o.key === 'ios') {
-                // webcal:// 은 OS 가 캘린더 앱으로 넘긴다
+              if (o.key === 'ios' && !isLoggedIn) {
+                // 비로그인 — 공개 주소. webcal:// 은 OS 가 캘린더 앱으로 넘긴다
                 window.location.href = calendarWebcalUrl();
                 setOpen(false);
                 return;
@@ -231,12 +253,45 @@ export default function CalendarSubscribeButton() {
     const linked = linkedOf(pick);
     const s = statusOf[pick];
     const who = pick === 'google' ? s?.googleEmail : pick === 'naver' ? s?.naverEmail : s?.kakaoName;
-    if (linked) {
+    const receiving = canChoose
+      ? [s?.syncAlumni ? '동문회 일정' : null, s?.syncStudent ? '재학생 일정' : null].filter(Boolean).join(' · ')
+      : '';
+    const nothingPicked = canChoose && !scopes.student && !scopes.alumni;
+    const scopePicker = canChoose && (
+      <div role="group" aria-label="받을 일정" className="flex flex-col gap-[6px] rounded-[6px] bg-surface-2 px-[14px] py-[10px]">
+        <span className="text-[12px] leading-[1.5] tracking-[-0.24px] text-ink-3">받을 일정 (전체 일정은 어느 쪽이든 들어가요)</span>
+        <div className="flex flex-wrap gap-x-[18px] gap-y-[6px]">
+          {(memberType === 'ALUMNI' ? ['alumni', 'student'] : ['student', 'alumni']).map((key) => (
+            <label key={key} className="flex cursor-pointer items-center gap-[6px]">
+              <input
+                type="checkbox"
+                checked={scopes[key]}
+                onChange={(e) => setScopes((prev) => ({ ...prev, [key]: e.target.checked }))}
+                className="h-[16px] w-[16px] cursor-pointer accent-ink"
+              />
+              <span className="text-[14px] tracking-[-0.28px] text-ink">{key === 'alumni' ? '동문회 일정' : '재학생 일정'}</span>
+            </label>
+          ))}
+        </div>
+      </div>
+    );
+    if (pick === 'ios') {
+      // 아이폰 전용 구독 — 이미 있으면 같은 주소로 구독 창만 다시 연다(다른 기기용)
+      title = linked ? '아이폰 캘린더는 이미 구독 중이에요' : '아이폰 캘린더에 구독할까요?';
+      body = linked
+        ? `내 전용 주소로 구독 중이에요.${receiving ? ` 지금 받는 일정: ${receiving}.` : ''} 다른 기기에서도 구독하려면 아래 버튼을 눌러 주세요. 받을 일정은 마이페이지 → 설정에서 바꿀 수 있어요.`
+        : '내 전용 주소로 구독해요. 졸업해도 다시 구독할 필요가 없어요. 예전에 공개 주소로 구독해 두었다면 그 구독은 캘린더 앱에서 지워 주세요.';
+      footer = (
+        <div className="flex flex-col gap-[12px]">
+          {!linked && scopePicker}
+          <BrandButton option={o} onClick={startIcs} disabled={busy || loadingOf('ios') || (!linked && nothingPicked)}>
+            {busy ? '여는 중…' : !linked && nothingPicked ? '받을 일정을 골라 주세요' : linked ? '구독 창 다시 열기' : '아이폰 캘린더 구독하기'}
+          </BrandButton>
+        </div>
+      );
+    } else if (linked) {
       title = `${o.calendarLabel}는 이미 구독 중이에요`;
       // 동문회 회원·관리자는 지금 받는 쪽을 함께 알려 준다 (바꾸는 곳은 마이페이지 → 설정)
-      const receiving = canChoose
-        ? [s?.syncAlumni ? '동문회 일정' : null, s?.syncStudent ? '재학생 일정' : null].filter(Boolean).join(' · ')
-        : '';
       const receivingText = receiving ? `지금 받는 일정: ${receiving}. ` : '';
       body =
         pick === 'naver'
@@ -251,27 +306,9 @@ export default function CalendarSubscribeButton() {
           : pick === 'kakao'
             ? '카카오 계정에서 톡캘린더 권한을 허용하면 동아리 일정이 내 톡캘린더에 자동으로 들어가요. 바뀐 일정도 반영되고, 최대 10분 걸려요. 간편로그인 연결과는 별개예요.'
             : '네이버 계정에서 캘린더 권한을 허용하면 새 동아리 일정이 내 네이버 캘린더에 들어가요. 바뀐 일정은 직접 고쳐야 해요. 간편로그인 연결과는 별개예요.';
-      const nothingPicked = canChoose && !scopes.student && !scopes.alumni;
       footer = (
         <div className="flex flex-col gap-[12px]">
-          {canChoose && (
-            <div role="group" aria-label="받을 일정" className="flex flex-col gap-[6px] rounded-[6px] bg-surface-2 px-[14px] py-[10px]">
-              <span className="text-[12px] leading-[1.5] tracking-[-0.24px] text-ink-3">받을 일정 (전체 일정은 어느 쪽이든 들어가요)</span>
-              <div className="flex flex-wrap gap-x-[18px] gap-y-[6px]">
-                {(memberType === 'ALUMNI' ? ['alumni', 'student'] : ['student', 'alumni']).map((key) => (
-                  <label key={key} className="flex cursor-pointer items-center gap-[6px]">
-                    <input
-                      type="checkbox"
-                      checked={scopes[key]}
-                      onChange={(e) => setScopes((prev) => ({ ...prev, [key]: e.target.checked }))}
-                      className="h-[16px] w-[16px] cursor-pointer accent-ink"
-                    />
-                    <span className="text-[14px] tracking-[-0.28px] text-ink">{key === 'alumni' ? '동문회 일정' : '재학생 일정'}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-          )}
+          {scopePicker}
           <BrandButton option={o} onClick={() => startConsent(pick)} disabled={busy || loadingOf(pick) || nothingPicked}>
             {busy ? `${o.label}로 이동 중…` : nothingPicked ? '받을 일정을 골라 주세요' : `${o.calendarLabel} 구독하기`}
           </BrandButton>

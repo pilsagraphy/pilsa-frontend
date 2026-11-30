@@ -11,6 +11,7 @@ var ADMIN_TASK_ROUTES = {
   members: '/admin/members/memberslist',
   quotes: '/admin/quotes',
   admin: '/admin',
+  settings: '/mypage/settings',
 };
 
 function resolveNotificationUrl(data) {
