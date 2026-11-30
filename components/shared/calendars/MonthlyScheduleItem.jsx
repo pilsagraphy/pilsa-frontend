@@ -2,6 +2,7 @@
 
 import { parseISO } from 'date-fns';
 import { Plus } from 'lucide-react';
+import { AUDIENCE_LABEL } from '@/lib/audience';
 
 // 목록에서는 날짜를 짧게 적는다.
 // 하루: '10월 20일' / 같은 달: '10월 20~21일' / 달이 다르면: '10월 20일 ~ 11월 2일'
@@ -29,11 +30,13 @@ function formatDateRange(startDate, endDate) {
 
 // renderAction: 오른쪽 끝에 놓을 조작 버튼을 그리는 함수. (관리자 화면의 ⋮ 메뉴)
 // 넘기지 않으면 일반 회원 화면처럼 장식용 + 아이콘이 그려진다.
+// showAudience: 날짜 앞에 대상(재학생/동문회/전체) 꼬리표 — 관리자 화면 · 다른 쪽 일정을 섞어 볼 때 (PM 2026-11-29)
 export default function MonthlyScheduleItem({
   schedule,
   isSelected = false,
   onClick,
   renderAction,
+  showAudience = false,
 }) {
   const action = renderAction?.(schedule, isSelected);
 
@@ -57,8 +60,18 @@ export default function MonthlyScheduleItem({
           >
             {schedule.title}
           </span>
-          <span className="truncate text-[12px] leading-[1.6] tracking-[-0.24px] text-ink-3">
-            {formatDateRange(schedule.startDate, schedule.endDate)}
+          <span className="flex min-w-0 items-center gap-[6px] text-[12px] leading-[1.6] tracking-[-0.24px] text-ink-3">
+            {showAudience && (
+              <span
+                className={[
+                  'shrink-0 rounded-[3px] border px-[5px] text-[11px] leading-[16px]',
+                  isSelected ? 'border-inverse-fg/40 text-inverse-fg/80' : 'border-line-strong text-ink-2',
+                ].join(' ')}
+              >
+                {AUDIENCE_LABEL[schedule.audience] ?? AUDIENCE_LABEL.STUDENT}
+              </span>
+            )}
+            <span className="truncate">{formatDateRange(schedule.startDate, schedule.endDate)}</span>
           </span>
         </span>
 

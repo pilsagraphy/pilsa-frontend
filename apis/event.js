@@ -30,8 +30,11 @@ const toSchedule = (event) => ({
   // 종일 일정이면 서버가 null 을 준다 — 화면은 값이 있을 때만 시각을 덧붙인다
   startTime: event.startTime ?? null,
   endTime: event.endTime ?? null,
-  // 일정 이미지 [{ imageId, url, fileName }] — url 은 비로그인 공개, lib/apiBase 의 apiUrl 로 절대 주소를 만든다
+  // 일정 이미지 [{ imageId, url, fileName }] — 재학생·전체 일정은 비로그인 공개라 <img src={apiUrl(url)}> 그대로.
+  // 동문회 전용 일정의 이미지는 로그인 토큰이 있어야 받으므로 AuthedImage 로 그린다 (ScheduleDetail)
   images: Array.isArray(event.images) ? event.images : [],
+  // 대상 — STUDENT(재학생) · ALUMNI(동문회 전용) · MEMBER(전체). 옛 응답엔 없으니 재학생으로 (lib/audience.js)
+  audience: event.audience ?? 'STUDENT',
 });
 
 // ─────────────────────────── 조회 ───────────────────────────
@@ -39,7 +42,9 @@ const toSchedule = (event) => ({
 // 1. 기간별 일정 목록 (GET /api/event) [PUBLIC]
 //    쿼리: from, to (둘 다 필수) — YYYY-MM / YYYY-MM-DD 모두 허용
 //          7자리로 보내면 from=해당 월 1일, to=해당 월 말일로 서버가 변환한다
-//    응답: { message, data: [{ eventId, title, category, description, startDate, endDate }] }
+//    응답: { message, data: [{ eventId, title, category, description, audience, startDate, endDate }] }
+//    audience — STUDENT · ALUMNI · MEMBER. 동문회 전용(ALUMNI)은 로그인한 동문회 회원·관리자에게만 내려온다
+//    (토큰을 실어 부르므로 로그인 상태가 바뀌면 다시 불러야 한다 — CalendarSection)
 //    기간이 걸치기만 하면 포함(start<=to AND end>=from), startDate 오름차순
 //    category 는 5번(카테고리 목록)의 name 문자열이다. 마이그레이션 전 데이터에 NULL 이 섞여 있다
 export const getEventList = async (from, to) => {
@@ -54,7 +59,8 @@ export const getEventList = async (from, to) => {
 };
 
 // 2. 일정 1건 ICS - 내 캘린더에 담기 (GET /api/event/{eventId}.ics) [PUBLIC]
-//    axios 로 호출하지 않는다 — location.href = `/api/event/${eventId}.ics`
+//    재학생·전체 일정은 axios 로 호출하지 않는다 — location.href = `/api/event/${eventId}.ics`
+//    동문회 전용은 토큰이 있어야 받으므로 getEventIcsBlob 으로 받아 내려받기를 띄운다 (AddSingleEventDialog)
 //    Content-Disposition: attachment 라 브라우저가 받아 캘린더 앱으로 넘긴다
 //    가져오기(import)라서 이후 일정 수정은 반영되지 않는다 (안드로이드 전용 경로)
 
@@ -83,5 +89,13 @@ export const getEvent = async (eventId) => {
 //    등록·수정에 보내는 값은 eventCategoryId 가 아니라 name 문자열이다 (events.category 가 varchar)
 export const getEventCategories = async () => {
   const response = await axiosInstance.get('/api/event/categories');
+  return response.data;
+};
+
+// 2-1. 동문회 전용 일정 1건 ICS — 링크로는 토큰이 실리지 않아서 axios 로 받아 파일로 넘긴다
+export const getEventIcsBlob = async (eventId) => {
+  const response = await axiosInstance.get(`/api/event/${encodeURIComponent(eventId)}.ics`, {
+    responseType: 'blob',
+  });
   return response.data;
 };

@@ -54,3 +54,11 @@ export const BOARD_WRITE_LEVEL_OPTIONS = Object.entries(BOARD_WRITE_LEVEL_LABELS
 // 빈 값으로 두어 canSubmit 이 저장을 막게 한다.
 export const toWriteLevelValue = (writeLevel) => (writeLevel == null ? '' : String(writeLevel));
 export const fromWriteLevelValue = (value) => Number(value);
+
+// 지울 수 없는 공지 게시판 — 1번이거나, 이름(또는 회원에게 보이는 이름)이 공지사항인 것.
+// 재학생/동문회 공지로 나뉜 뒤에는 이름이 '재학생 공지사항' 이라 이름만으로는 못 잡는다 (서버 AdminBoardService 와 같은 기준, PM 2026-11-30)
+const NOTICE_BOARD_NAMES = ['공지사항', '공지게시판'];
+export const isNoticeBoard = (board) =>
+  Number(board?.boardId) === 1 ||
+  NOTICE_BOARD_NAMES.includes(board?.boardName) ||
+  NOTICE_BOARD_NAMES.includes(board?.memberName);

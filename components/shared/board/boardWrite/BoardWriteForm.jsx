@@ -10,6 +10,7 @@ import useBoardWriteStore from '@/stores/useBoardWriteStore';
 import { getBoardCategories } from '@/apis/board';
 import { useMinWidthMd } from '@/lib/useMinWidthMd';
 import useAuthStore from '@/stores/useAuthStore';
+import { NOTIFY_SIDE_LABEL, pinnedNotifyState } from '@/lib/audience';
 
 // 공통게시판 글쓰기/수정 공용 폼.
 // 노출 항목은 게시판 플래그(board)로 결정한다:
@@ -23,6 +24,42 @@ import useAuthStore from '@/stores/useAuthStore';
 // busy 는 저장·발행이 진행 중인지다. 그동안 다른 초안을 불러오면 화면 내용과
 // 이어쓰는 초안 번호가 어긋나므로 불러오기 버튼을 잠근다.
 // isEdit: 수정 화면. '중요' 알림 체크의 문구가 달라진다
+// '중요' 글 알림 — 보낼 쪽이 하나면 체크 하나('재학생 회원에게 알림 보내기'),
+// 둘이면 '알림 보내기  □ 재학생  □ 동문회  □ 전체' (전체 = 둘 다). 고를 수 있는 쪽이 없으면 그리지 않는다
+function PinnedNotifyOptions({ allowed, sides, onToggle, onToggleAll, isEdit }) {
+  if (!allowed.length) return null;
+  const prefix = isEdit ? '(수정) ' : '';
+  const box = (side, label) => (
+    <label key={side} className="flex w-fit cursor-pointer items-center gap-[8px]">
+      <input
+        type="checkbox"
+        checked={sides.includes(side)}
+        onChange={(e) => onToggle(side, e.target.checked)}
+        className="h-[16px] w-[16px] cursor-pointer accent-ink"
+      />
+      <span className="text-[14px] tracking-[-0.28px] text-ink">{label}</span>
+    </label>
+  );
+  if (allowed.length === 1) {
+    return box(allowed[0], `${prefix}${NOTIFY_SIDE_LABEL[allowed[0]]} 회원에게 알림 보내기`);
+  }
+  return (
+    <div role="group" aria-label="알림 보낼 회원" className="flex flex-wrap items-center gap-x-[16px] gap-y-[6px]">
+      <span className="text-[14px] tracking-[-0.28px] text-ink">{prefix}알림 보내기</span>
+      {allowed.map((side) => box(side, NOTIFY_SIDE_LABEL[side]))}
+      <label className="flex w-fit cursor-pointer items-center gap-[8px]">
+        <input
+          type="checkbox"
+          checked={sides.length === allowed.length}
+          onChange={(e) => onToggleAll(e.target.checked)}
+          className="h-[16px] w-[16px] cursor-pointer accent-ink"
+        />
+        <span className="text-[14px] tracking-[-0.28px] text-ink">전체</span>
+      </label>
+    </div>
+  );
+}
+
 export default function BoardWriteForm({ boardId, board, enableDraft = false, busy = false, isEdit = false }) {
   const isMdUp = useMinWidthMd();
   const isAdmin = useAuthStore((s) => s.adminLevel) >= 1;
@@ -60,6 +97,24 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
   // '중요'(PINNED)를 골랐을 때만 알림 체크가 보인다 — 중요 글은 열람 회원 전원에게 알림이 가므로 관리자가 끌 수 있어야 한다
   const pinnedSelected =
     isAdmin && categories.some((c) => String(c.categoryId) === String(categoryId) && c.code === 'PINNED');
+
+  // 알림 보낼 쪽 (재학생 / 동문회) — 게시판 열람 범위와 내 신분·레벨로 고를 수 있는 쪽이 정해진다
+  const memberType = useAuthStore((s) => s.memberType);
+  const adminLevel = useAuthStore((s) => s.adminLevel);
+  const notifyPinnedSides = useBoardWriteStore((s) => s.notifyPinnedSides);
+  const setNotifyPinnedSides = useBoardWriteStore((s) => s.setNotifyPinnedSides);
+  const pinnedNotify = pinnedNotifyState(board, memberType, adminLevel, notifyPinned, notifyPinnedSides);
+  const togglePinnedSide = (side, checked) => {
+    const next = new Set(pinnedNotify.sides);
+    if (checked) next.add(side);
+    else next.delete(side);
+    setNotifyPinnedSides([...next]);
+    setNotifyPinned(next.size > 0);
+  };
+  const togglePinnedAll = (checked) => {
+    setNotifyPinnedSides(checked ? [...pinnedNotify.allowed] : []);
+    setNotifyPinned(checked);
+  };
 
   useEffect(() => {
     if (!boardId || !categoryMode) return;
@@ -179,17 +234,13 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
         )}
 
         {pinnedSelected && (
-          <label className="flex cursor-pointer items-center gap-[8px]">
-            <input
-              type="checkbox"
-              checked={notifyPinned}
-              onChange={(e) => setNotifyPinned(e.target.checked)}
-              className="h-[16px] w-[16px] cursor-pointer accent-ink"
-            />
-            <span className="text-[14px] tracking-[-0.28px] text-ink">
-              {isEdit ? '(수정) 알림 보내기' : '회원에게 알림 보내기'}
-            </span>
-          </label>
+          <PinnedNotifyOptions
+            allowed={pinnedNotify.allowed}
+            sides={pinnedNotify.sides}
+            onToggle={togglePinnedSide}
+            onToggleAll={togglePinnedAll}
+            isEdit={isEdit}
+          />
         )}
 
         {/* 툴바 (라벨 없는 42px 박스). 본문이 자라도 서식 버튼이 보이게 화면 위에 붙어 따라온다 */}
@@ -386,19 +437,15 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
       </BoardWriteBox>
 
       {/* '중요' 글 알림 — 본문 상자 바로 아래 오른쪽 끝 (PM, 2026-09-21) */}
-      {pinnedSelected && (
+      {pinnedSelected && pinnedNotify.allowed.length > 0 && (
         <div className="flex w-full justify-end">
-          <label className="flex w-fit cursor-pointer items-center gap-[8px]">
-            <input
-              type="checkbox"
-              checked={notifyPinned}
-              onChange={(e) => setNotifyPinned(e.target.checked)}
-              className="h-[16px] w-[16px] cursor-pointer accent-ink"
-            />
-            <span className="text-[14px] tracking-[-0.28px] text-ink">
-              {isEdit ? '(수정) 알림 보내기' : '회원에게 알림 보내기'}
-            </span>
-          </label>
+          <PinnedNotifyOptions
+            allowed={pinnedNotify.allowed}
+            sides={pinnedNotify.sides}
+            onToggle={togglePinnedSide}
+            onToggleAll={togglePinnedAll}
+            isEdit={isEdit}
+          />
         </div>
       )}
 

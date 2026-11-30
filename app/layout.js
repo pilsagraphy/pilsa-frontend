@@ -5,6 +5,7 @@ import IosInstallGuide from '@/components/shared/IosInstallGuide';
 import DialogHost from '@/components/common/DialogHost';
 import LightboxHost from '@/components/common/LightboxHost';
 import AppLaunchBeacon from '@/components/common/AppLaunchBeacon';
+import MemberTypeNotice from '@/components/common/MemberTypeNotice';
 import ThemeBootstrap from '@/components/common/ThemeBootstrap';
 import ScrollRestorer from '@/components/common/ScrollRestorer';
 
@@ -89,6 +90,8 @@ export default function RootLayout({ children }) {
         <LightboxHost />
         {/* 설치형 앱(/?launch=app)으로 연 세션이면 로그인 뒤 하루 한 번 서버에 '앱 열었음'을 알린다 — 운영 관리 > 모니터링 */}
         <AppLaunchBeacon />
+        {/* 회원 구분(재학생 ↔ 동문회)이 바뀐 뒤 첫 접속에 한 번 — 연동 캘린더를 어떻게 바꿨는지 안내 (PM 2026-11-30) */}
+        <MemberTypeNotice />
       </body>
     </html>
   );

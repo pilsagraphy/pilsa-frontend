@@ -4,7 +4,7 @@ import { Menu } from 'lucide-react';
 
 import RowActionButton from '@/components/shared/admin/RowActionButton';
 import { TableCell, TableRow } from '@/components/ui/table';
-import { getReadScopeLabel, getWriteLevelLabel } from '@/constants/adminBoards';
+import { getReadScopeLabel, getWriteLevelLabel, isNoticeBoard } from '@/constants/adminBoards';
 
 // board: 서버 응답 그대로 — boardId, boardName, postCount, readScope, writeLevel, displayOrder
 //
@@ -90,8 +90,8 @@ export default function BoardRow({
           <RowActionButton
             filled
             className="min-w-[44px]"
-            disabled={disabled || board.boardName === '공지사항'}
-            title={board.boardName === '공지사항' ? '공지사항 게시판은 삭제할 수 없어요' : undefined}
+            disabled={disabled || isNoticeBoard(board)}
+            title={isNoticeBoard(board) ? '공지사항 게시판은 삭제할 수 없어요' : undefined}
             onClick={() => onDelete?.(board)}
           >
             삭제

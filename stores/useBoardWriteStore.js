@@ -10,6 +10,9 @@ const INITIAL = {
   isAnonymous: false,
   // '중요' 글일 때 회원에게 알림을 보낼지 — 관리자가 정한다 (PM, 2026-09-21). 수정 화면은 이미 중요였으면 기본 끔
   notifyPinned: true,
+  // 알림 보낼 쪽 ['STUDENT', 'ALUMNI'] — 체크박스를 직접 만지기 전에는 null (= notifyPinned 를 따라 고를 수 있는 쪽 전부/없음).
+  // 재학생 · 동문회 · 둘 다(전체) (PM 2026-11-29, lib/audience.js pinnedNotifyState)
+  notifyPinnedSides: null,
 
   // 이 요청에 새로 올릴 파일 (File 객체)
   files: [],
@@ -47,6 +50,7 @@ const useBoardWriteStore = create((set) => ({
   setCategoryId: (categoryId) => set({ categoryId }),
   setIsAnonymous: (isAnonymous) => set({ isAnonymous }),
   setNotifyPinned: (notifyPinned) => set({ notifyPinned }),
+  setNotifyPinnedSides: (notifyPinnedSides) => set({ notifyPinnedSides }),
   setFiles: (files) => set({ files }),
 
   // 새로 고른 파일 중 하나만 빼기 (file input 은 전체 교체만 되므로 개별 제거는 여기서 처리한다)

@@ -6,6 +6,7 @@ import NotificationToggle from './NotificationToggle';
 import NotificationPreferences from './NotificationPreferences';
 import GoogleIntegrationSection from './GoogleIntegrationSection';
 import SocialAccountsSection from './SocialAccountsSection';
+import IcsFeedSection from './IcsFeedSection';
 import WithdrawModal from './WithdrawModal';
 import PasswordChangeModal from './PasswordChangeModal';
 import { canShowPushToggle } from '@/lib/push';
@@ -227,6 +228,8 @@ export default function SettingsContent({ myInfo, onNestedOpenChange, onProfileS
         <div className="flex flex-col gap-2">
           <GoogleIntegrationSection socialOnly={!!myInfo?.socialOnly} onCreatePassword={() => setPasswordOpen(true)} />
           <SocialAccountsSection socialOnly={!!myInfo?.socialOnly} onCreatePassword={() => setPasswordOpen(true)} />
+          {/* 아이폰·맥에서만 보인다 — 내 전용 구독 주소 (PM 2026-11-30) */}
+          <IcsFeedSection />
         </div>
       </Collapsible>
 

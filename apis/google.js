@@ -83,9 +83,20 @@ export const getCalendarLinkStatus = async () => {
 // 연동 동의 URL (GET /api/user/mypage/calendar/google/authorize?returnTo=/calendar)
 // returnTo: 동의가 끝난 뒤 돌아올 프론트 경로. 생략하면 /user/myPage. 같은 사이트 안 경로('/...')만 받는다.
 // 캘린더 페이지의 [내 캘린더에 구독]이 그 자리에서 동의를 받고 다시 캘린더로 돌아오는 데 쓴다.
-export const getCalendarLinkUrl = async (returnTo) => {
+// scopes (선택): { student, alumni } — 어떤 일정을 받을지 연동할 때 고른 값 (동문회 회원·관리자만 고른다, PM 2026-11-29).
+//   비우면 신분 기본값(재학생=재학생 일정, 동문회=동문회 일정만). 연동한 뒤에는 apis/calendarScope.js 로 켜고 끈다
+const scopeParams = (returnTo, scopes) => {
+  const params = {};
+  if (returnTo) params.returnTo = returnTo;
+  if (scopes) {
+    params.student = Boolean(scopes.student);
+    params.alumni = Boolean(scopes.alumni);
+  }
+  return Object.keys(params).length ? params : undefined;
+};
+export const getCalendarLinkUrl = async (returnTo, scopes) => {
   const response = await axiosInstance.get('/api/user/mypage/calendar/google/authorize', {
-    params: returnTo ? { returnTo } : undefined,
+    params: scopeParams(returnTo, scopes),
   });
   return response.data?.authorizeUrl;
 };

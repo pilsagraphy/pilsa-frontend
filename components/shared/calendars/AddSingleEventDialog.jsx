@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { CalendarPlus } from 'lucide-react';
 
 import { googleCalendarUrl, icsUrl, prefersIcs } from '@/lib/addToCalendar';
+import { getEventIcsBlob } from '@/apis/event';
+import { toast } from '@/lib/toast';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -39,8 +41,26 @@ export default function AddSingleEventDialog({ schedule, open, onClose }) {
     onClose?.();
   };
 
-  // .ics 는 새 창이 아니라 현재 창에서 연다 — 새 창으로 열면 빈 탭만 남고 캘린더가 안 뜨는 기기가 있다
-  const openIcs = () => {
+  // .ics 는 새 창이 아니라 현재 창에서 연다 — 새 창으로 열면 빈 탭만 남고 캘린더가 안 뜨는 기기가 있다.
+  // 동문회 전용 일정은 로그인 토큰이 있어야 받으므로(링크로는 토큰이 안 실린다) 받아서 파일로 넘긴다 (PM 2026-11-29)
+  const openIcs = async () => {
+    if (schedule.audience === 'ALUMNI') {
+      try {
+        const data = await getEventIcsBlob(schedule.scheduleId);
+        const url = URL.createObjectURL(new Blob([data], { type: 'text/calendar' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `pilsagraphy-event-${schedule.scheduleId}.ics`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      } catch {
+        toast.error('캘린더 파일을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+      }
+      onClose?.();
+      return;
+    }
     window.location.href = icsUrl(schedule.scheduleId);
     onClose?.();
   };

@@ -8,9 +8,20 @@ export const getKakaoCalendarStatus = async () => {
   return response.data;
 };
 
-export const getKakaoCalendarLinkUrl = async (returnTo) => {
+// scopes (선택): { student, alumni } — 어떤 일정을 받을지 연동할 때 고른 값 (동문회 회원·관리자만 고른다, PM 2026-11-29).
+//   비우면 신분 기본값(재학생=재학생 일정, 동문회=동문회 일정만). 연동한 뒤에는 apis/calendarScope.js 로 켜고 끈다
+const scopeParams = (returnTo, scopes) => {
+  const params = {};
+  if (returnTo) params.returnTo = returnTo;
+  if (scopes) {
+    params.student = Boolean(scopes.student);
+    params.alumni = Boolean(scopes.alumni);
+  }
+  return Object.keys(params).length ? params : undefined;
+};
+export const getKakaoCalendarLinkUrl = async (returnTo, scopes) => {
   const response = await axiosInstance.get('/api/user/mypage/calendar/kakao/authorize', {
-    params: returnTo ? { returnTo } : undefined,
+    params: scopeParams(returnTo, scopes),
   });
   return response.data?.authorizeUrl;
 };
