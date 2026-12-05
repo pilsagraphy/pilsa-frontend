@@ -73,10 +73,10 @@ export default function BoardWrite({ boardId }) {
   // 아래 '기준선 초기화' effect 는 이 번호를 건너뛴다 — 저장한 쪽이 이미 정확한 지문을 넣어뒀다.
   const selfSavedIdRef = useRef(null);
 
-  // 페이지 진입 시 폼 초기화. 익명 체크만은 지난번 새 글에서 고른 값으로 시작한다 (useAnonymousPrefStore, PM 2026-12-05)
+  // 페이지 진입 시 폼 초기화. 익명 체크만은 지난번 새 글·댓글에서 고른 값으로 시작한다 (useAnonymousPrefStore, PM 2026-12-05)
   useEffect(() => {
     resetForm();
-    setIsAnonymous(useAnonymousPrefStore.getState().post);
+    setIsAnonymous(useAnonymousPrefStore.getState().anonymous);
   }, [resetForm, setIsAnonymous]);
 
   // 임시저장 요청 본문을 '지금 화면 값'으로 만든다.
