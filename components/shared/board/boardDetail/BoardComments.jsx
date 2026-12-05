@@ -50,7 +50,7 @@ const COMPOSER_TEXT = {
  *   한글 조합 중(isComposing)의 Enter 는 조합 확정이라 무시한다 — 안 그러면 마지막 글자가 잘린 채 나간다.
  *
  * 값은 내부 상태로 갖고, 등록이 끝나면 부모가 key 를 바꾸거나(새 댓글) 입력창을 떼어(답글·수정) 비운다.
- * - 익명 체크는 새 댓글·답글이면 이 기기에 기억한 값을 그대로 쓴다 (useAnonymousPrefStore, PM 2026-12-05).
+ * - 익명 체크는 새 댓글·답글이면 이 기기에 기억한 값을 그대로 쓴다 — 글쓰기와 같은 한 값 (useAnonymousPrefStore, PM 2026-12-05).
  *   예전엔 매번 해제로 시작해 익명으로 다는 사람이 댓글마다 체크해야 했다. 수정은 그 댓글의 원래 값.
  */
 function CommentComposer({
@@ -66,10 +66,10 @@ function CommentComposer({
   const [text, setText] = useState(initial?.content ?? '');
   const isEdit = mode === 'edit';
   const [editAnonymous, setEditAnonymous] = useState(Boolean(initial?.isAnonymous));
-  const rememberedAnonymous = useAnonymousPrefStore((s) => s.comment);
-  const setAnonymousPref = useAnonymousPrefStore((s) => s.setPref);
+  const rememberedAnonymous = useAnonymousPrefStore((s) => s.anonymous);
+  const setRememberedAnonymous = useAnonymousPrefStore((s) => s.setAnonymous);
   const isAnonymous = isEdit ? editAnonymous : rememberedAnonymous;
-  const setIsAnonymous = isEdit ? setEditAnonymous : (on) => setAnonymousPref('comment', on);
+  const setIsAnonymous = isEdit ? setEditAnonymous : setRememberedAnonymous;
   const [isPrivate, setIsPrivate] = useState(Boolean(initial?.isPrivate));
   const textareaRef = useRef(null);
   const uid = useId(); // 인라인 입력창이 여러 개 떠도 체크박스 id 가 겹치지 않게

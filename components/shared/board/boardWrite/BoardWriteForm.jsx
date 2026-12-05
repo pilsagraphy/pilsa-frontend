@@ -84,12 +84,12 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
   const setCategoryId = useBoardWriteStore((s) => s.setCategoryId);
   const setFiles = useBoardWriteStore((s) => s.setFiles);
   const setIsAnonymous = useBoardWriteStore((s) => s.setIsAnonymous);
-  // 새 글에서 고른 익명 체크(체크·해제 모두)는 기기에 기억해 다음 새 글이 그 값으로 시작한다.
+  // 새 글에서 고른 익명 체크(체크·해제 모두)는 기기에 기억해 다음 새 글·댓글이 그 값으로 시작한다 (댓글과 같은 한 값).
   // 수정 화면은 그 글 하나의 값을 고치는 것이라 기억하지 않는다 (PM 2026-12-05)
-  const setAnonymousPref = useAnonymousPrefStore((s) => s.setPref);
+  const setRememberedAnonymous = useAnonymousPrefStore((s) => s.setAnonymous);
   const changeAnonymous = (checked) => {
     setIsAnonymous(checked);
-    if (!isEdit) setAnonymousPref('post', checked);
+    if (!isEdit) setRememberedAnonymous(checked);
   };
   const notifyPinned = useBoardWriteStore((s) => s.notifyPinned);
   const setNotifyPinned = useBoardWriteStore((s) => s.setNotifyPinned);
