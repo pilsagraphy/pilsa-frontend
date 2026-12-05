@@ -6,6 +6,7 @@ import BoardWriteForm from './BoardWriteForm';
 import useBoard from '@/hooks/useBoard';
 import useBoardWriteStore from '@/stores/useBoardWriteStore';
 import useDraftStore from '@/stores/useDraftStore';
+import useAnonymousPrefStore from '@/stores/useAnonymousPrefStore';
 import { createBoardPost } from '@/apis/board';
 import { uploadFile } from '@/apis/file';
 import { getErrorMessage } from '@/apis/auth';
@@ -40,6 +41,7 @@ export default function BoardWrite({ boardId }) {
     draftId,
     draftAttachments,
     resetForm,
+    setIsAnonymous,
     setDraftId,
     promoteFilesToDraft,
   } = useBoardWriteStore();
@@ -71,10 +73,11 @@ export default function BoardWrite({ boardId }) {
   // 아래 '기준선 초기화' effect 는 이 번호를 건너뛴다 — 저장한 쪽이 이미 정확한 지문을 넣어뒀다.
   const selfSavedIdRef = useRef(null);
 
-  // 페이지 진입 시 폼 초기화
+  // 페이지 진입 시 폼 초기화. 익명 체크만은 지난번 새 글에서 고른 값으로 시작한다 (useAnonymousPrefStore, PM 2026-12-05)
   useEffect(() => {
     resetForm();
-  }, [resetForm]);
+    setIsAnonymous(useAnonymousPrefStore.getState().post);
+  }, [resetForm, setIsAnonymous]);
 
   // 임시저장 요청 본문을 '지금 화면 값'으로 만든다.
   // 폼 값을 인자나 클로저로 받지 않고 스토어에서 그때그때 읽는다 —
