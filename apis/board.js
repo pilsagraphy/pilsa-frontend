@@ -88,11 +88,9 @@ export const createBoardPost = async (boardId, formData) => {
 //    유지할 기존 첨부는 아무것도 보내지 않는다 (증분 방식)
 //    본문에서 지운 인라인 이미지는 서버가 함께 삭제한다 (마크다운이 기준)
 export const updateBoardPost = async (boardId, postId, formData) => {
-  const response = await axiosInstance.put(
-    `/api/user/boards/${boardId}/posts/${postId}`,
-    formData,
-    { headers: { 'Content-Type': 'multipart/form-data' } }
-  );
+  const response = await axiosInstance.put(`/api/user/boards/${boardId}/posts/${postId}`, formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  });
   return response.data;
 };
 
@@ -107,5 +105,26 @@ export const deleteBoardPost = async (boardId, postId) => {
 //    응답: { message } — '좋아요 +1' 또는 '좋아요 취소'
 export const toggleBoardPostLike = async (boardId, postId) => {
   const response = await axiosInstance.patch(`/api/user/boards/${boardId}/posts/${postId}/like`);
+  return response.data;
+};
+
+// 게시글 투표 (PM 2026-12-09) — 투표 만들기·고치기는 글 등록·수정의 poll.* 로 보낸다.
+// 투표하기·바꾸기·거두기(빈 목록) (PUT .../posts/{postId}/poll/vote) [그 게시판을 읽을 수 있는 회원]
+//    요청: { optionIds: [12] }  응답: 상세의 poll 과 같은 모양
+export const voteBoardPostPoll = async (boardId, postId, optionIds) => {
+  const response = await axiosInstance.put(`/api/user/boards/${boardId}/posts/${postId}/poll/vote`, { optionIds });
+  return response.data;
+};
+
+// 선택지 보태기 (POST .../posts/{postId}/poll/options) [글쓴이가 선택지 추가를 허용한 투표 — canAddOption]
+//    요청: { label: '일요일 점심' }  응답: poll (보탠 선택지가 맨 뒤, 자동 투표 없음)
+export const addBoardPostPollOption = async (boardId, postId, label) => {
+  const response = await axiosInstance.post(`/api/user/boards/${boardId}/posts/${postId}/poll/options`, { label });
+  return response.data;
+};
+
+// 투표 마감 (PATCH .../posts/{postId}/poll/close) [글쓴이만]  응답: poll (closed=true)
+export const closeBoardPostPoll = async (boardId, postId) => {
+  const response = await axiosInstance.patch(`/api/user/boards/${boardId}/posts/${postId}/poll/close`);
   return response.data;
 };

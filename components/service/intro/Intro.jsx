@@ -8,8 +8,10 @@ import AppLoading from '@/components/common/AppLoading';
 import { ROUTES } from '@/constants/routes';
 import IntroContent from './IntroContent';
 import IntroOrgChart from './IntroOrgChart';
+import IntroBrandCI from './IntroBrandCI';
 
-// 동아리 소개 — 문단은 서버(intro_sections)에서 온다. 메뉴 관리 > 동아리 소개 관리에서 고친다 (PM 2026-10-11). 조직도는 조직도 편집에서
+// 동아리 소개 — 문단은 서버(intro_sections)에서 온다. 메뉴 관리 > 동아리 소개 관리에서 고친다 (PM 2026-10-11). 조직도는 조직도 편집에서.
+// 맨 아래 브랜드 CI(로고·컬러)는 고정 내용이라 constants/brandCI.js 에 있다
 export default function Intro() {
   const [sections, setSections] = useState(null);
   const [error, setError] = useState(null);
@@ -51,6 +53,11 @@ export default function Intro() {
       {/* 조직도 영역 */}
       <section className="flex flex-col">
         <IntroOrgChart />
+      </section>
+
+      {/* 브랜드 CI — 예전 '브랜드CI' 메뉴를 조직도 밑으로 옮겼다 (PM 2026-12-09). 옛 주소 /about/logo 는 여기(#brand-ci)로 넘어온다 */}
+      <section className="flex flex-col">
+        <IntroBrandCI />
       </section>
     </div>
   );

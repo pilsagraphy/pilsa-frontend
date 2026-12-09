@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { getFile } from '@/apis/file';
-import { extractFileId } from '@/lib/markdown';
+import { getSuggestionAttachment } from '@/apis/suggestion';
+import { extractFileId, extractSuggestionFileId } from '@/lib/markdown';
 import { openLightbox } from '@/stores/useLightboxStore';
 
 // 우리 서버 파일(/api/user/files/{id})은 Authorization 헤더가 필요해서
@@ -11,28 +12,32 @@ import { openLightbox } from '@/stores/useLightboxStore';
 // 같은 이미지가 본문에 여러 번 나오거나 글을 오갈 때 매번 다시 받지 않도록 캐시를 둔다.
 // 캐시에 담은 blob URL 은 회수(revoke)하지 않는다 — 회수하면 캐시가 가리키는 주소가 죽는다.
 // (탭을 닫으면 함께 정리된다)
-const blobUrlCache = new Map(); // fileId -> Promise<string>
+// 게시판 파일과 건의사항 파일(PM 2026-12-09)은 번호가 따로 매겨지므로 키에 종류를 붙인다
+const blobUrlCache = new Map(); // 'file:31' | 'suggestion:5' -> Promise<string>
 
-function loadFileUrl(fileId) {
-  if (!blobUrlCache.has(fileId)) {
-    const promise = getFile(fileId)
+function loadFileUrl(cacheKey, fetchBlob) {
+  if (!blobUrlCache.has(cacheKey)) {
+    const promise = fetchBlob()
       .then((blob) => URL.createObjectURL(blob))
       .catch((error) => {
         // 실패한 요청은 캐시에 남기지 않는다 (다시 그릴 때 재시도할 수 있도록)
-        blobUrlCache.delete(fileId);
+        blobUrlCache.delete(cacheKey);
         throw error;
       });
 
-    blobUrlCache.set(fileId, promise);
+    blobUrlCache.set(cacheKey, promise);
   }
 
-  return blobUrlCache.get(fileId);
+  return blobUrlCache.get(cacheKey);
 }
 
 // 마크다운 본문의 이미지 한 장.
 // 우리 서버 파일이면 blob 으로 받아 보여주고, 외부 주소면 그대로 쓴다.
 export default function AuthedImage({ src, alt = '', width, height, ...rest }) {
-  const fileId = extractFileId(src);
+  const boardFileId = extractFileId(src);
+  const suggestionFileId = boardFileId ? null : extractSuggestionFileId(src);
+  // 우리 서버 파일이면(게시판 · 건의사항) 이 키로 받아 둔다. 아니면 null — 외부 주소는 그대로 쓴다
+  const fileId = boardFileId ? `file:${boardFileId}` : suggestionFileId ? `suggestion:${suggestionFileId}` : null;
 
   const [blobUrl, setBlobUrl] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -44,7 +49,7 @@ export default function AuthedImage({ src, alt = '', width, height, ...rest }) {
     setFailed(false);
     setBlobUrl(null);
 
-    loadFileUrl(fileId)
+    loadFileUrl(fileId, () => (boardFileId ? getFile(boardFileId) : getSuggestionAttachment(suggestionFileId)))
       .then((url) => {
         if (!isIgnore) setBlobUrl(url);
       })
@@ -55,7 +60,7 @@ export default function AuthedImage({ src, alt = '', width, height, ...rest }) {
     return () => {
       isIgnore = true;
     };
-  }, [fileId]);
+  }, [fileId, boardFileId, suggestionFileId]);
 
   if (fileId && failed) {
     return (

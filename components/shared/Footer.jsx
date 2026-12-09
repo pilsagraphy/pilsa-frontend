@@ -1,11 +1,13 @@
-import { HELP_LINKS } from '@/constants/routes';
+import Link from 'next/link';
 
-// 동아리 외부 링크 — 긴 원본 URL은 노출하지 않고 라벨만 건다
+import { HELP_LINKS, ROUTES } from '@/constants/routes';
+
+// 동아리 링크 — 긴 원본 URL은 노출하지 않고 라벨만 건다. 사이트 안 주소는 새 탭 없이 이동한다
 const CLUB_LINKS = [
   { label: '동아리 인스타', href: 'https://instagram.com/pilsa_graphy' },
   { label: '중앙동아리 페이지', href: 'https://jajudy.khu.ac.kr/club/25720' },
-  // 홈페이지 건의 → 동아리 건의로 (PM, 2026-09-27). 구글 폼 주소도 새것
-  { label: '동아리 건의사항', href: 'https://forms.gle/WHoMQFBjygmveegN9' },
+  // 구글 폼 → 사이트 건의사항 페이지로 (PM 2026-12-09)
+  { label: '동아리 건의사항', href: ROUTES.ABOUT_SUGGESTIONS },
 ];
 
 // 링크 한 줄 — 동아리 링크와 정책 링크가 같은 디자인을 공유한다
@@ -18,14 +20,15 @@ function FooterLinkRow({ label, links, className = '' }) {
       {links.map((link, index) => (
         <span key={link.href} className="flex items-center gap-2">
           {index > 0 && <span className="text-ink-4">·</span>}
-          <a
-            href={link.href}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="hover:text-ink-2 hover:underline"
-          >
-            {link.label}
-          </a>
+          {link.href.startsWith('/') ? (
+            <Link href={link.href} className="hover:text-ink-2 hover:underline">
+              {link.label}
+            </Link>
+          ) : (
+            <a href={link.href} target="_blank" rel="noopener noreferrer" className="hover:text-ink-2 hover:underline">
+              {link.label}
+            </a>
+          )}
         </span>
       ))}
     </nav>

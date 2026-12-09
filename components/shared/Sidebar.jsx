@@ -214,11 +214,13 @@ const Sidebar = () => {
   const menuConfig = {
     about: {
       subMenus: [
+        // ABOUT PILSA 순서 (PM 2026-12-10): 동아리 소개 · 연혁 · 역대 임원진 · 명예의 전당 · 건의사항
         { name: '동아리 소개', path: ROUTES.ABOUT_INTRO },
         { name: '연혁', path: ROUTES.ABOUT_HISTORY },
-        { name: '브랜드CI', path: ROUTES.ABOUT_LOGO },
-        { name: '명예의 전당', path: ROUTES.ABOUT_HONOR },
         { name: '역대 임원진', path: ROUTES.ABOUT_LEADER },
+        { name: '명예의 전당', path: ROUTES.ABOUT_HONOR },
+        // 건의사항 — ABOUT PILSA 맨 밑 (PM 2026-12-09). 회원 전용이라 비로그인이면 화면이 로그인으로 보낸다
+        { name: '건의사항', path: ROUTES.ABOUT_SUGGESTIONS },
       ],
     },
   };
@@ -282,6 +284,7 @@ const Sidebar = () => {
         { name: '명예의 전당 관리', path: ROUTES.ADMIN_DONATIONS },
         { name: '활동 사진 관리', path: ROUTES.ADMIN_GALLERY },
         { name: '방명록 관리', path: ROUTES.ADMIN_GUESTBOOK },
+        { name: '건의사항 관리', path: ROUTES.ADMIN_SUGGESTIONS },
       ],
     },
   };

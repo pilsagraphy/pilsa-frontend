@@ -33,6 +33,14 @@ const INITIAL = {
   //   attachmentIds 로 보내므로, 여기서 빼면 그 자체가 삭제 요청이 된다.
   draftId: null,
   draftAttachments: [],
+
+  // 투표 (PM 2026-12-09) — { question, options: [문자열], allowMultiple, isAnonymous } 또는 null.
+  // 툴바의 투표 버튼으로 만들고, 게시판마다 켜고 끄는 설정은 없다.
+  // pollLocked: 수정 화면에서 이미 누군가 투표한 글 — 투표 내용은 고치거나 뺄 수 없다 (서버도 409).
+  // pollDirty: 수정 화면에서 투표를 만지기라도 했는가. 안 만졌으면 투표 칸을 아예 보내지 않아 그대로 둔다.
+  poll: null,
+  pollLocked: false,
+  pollDirty: false,
 };
 
 const useBoardWriteStore = create((set) => ({
@@ -54,8 +62,7 @@ const useBoardWriteStore = create((set) => ({
   setFiles: (files) => set({ files }),
 
   // 새로 고른 파일 중 하나만 빼기 (file input 은 전체 교체만 되므로 개별 제거는 여기서 처리한다)
-  removeFileAt: (index) =>
-    set((state) => ({ files: state.files.filter((_, i) => i !== index) })),
+  removeFileAt: (index) => set((state) => ({ files: state.files.filter((_, i) => i !== index) })),
 
   // 기존 첨부 삭제 표시 토글 (실수로 눌러도 되돌릴 수 있게 토글로 둔다)
   toggleDeleteAttachment: (attachmentId) =>
@@ -66,6 +73,9 @@ const useBoardWriteStore = create((set) => ({
     })),
 
   setDraftId: (draftId) => set({ draftId }),
+
+  // 투표 넣기·바꾸기·빼기(null)
+  setPoll: (poll) => set({ poll, pollDirty: true }),
 
   // 서버로 올라간 첨부를 File 목록에서 빼고 초안 첨부 목록으로 옮긴다.
   // 옮기지 않으면 다시 저장할 때 같은 파일이 한 번 더 올라가 첨부가 중복된다.
@@ -89,9 +99,7 @@ const useBoardWriteStore = create((set) => ({
   // 서버 호출이 아니다 — 다음 저장의 attachmentIds 에서 빠지면 그때 서버가 파일까지 지운다.
   removeDraftAttachment: (attachmentId) =>
     set((state) => ({
-      draftAttachments: state.draftAttachments.filter(
-        (file) => file.attachmentId !== attachmentId
-      ),
+      draftAttachments: state.draftAttachments.filter((file) => file.attachmentId !== attachmentId),
     })),
 
   // 수정 화면 진입 시 기존 값으로 폼 채우기 (넘기지 않은 필드는 초기값)

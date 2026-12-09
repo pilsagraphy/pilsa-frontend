@@ -6,6 +6,8 @@ import BoardWriteBox from './BoardWriteBox';
 import BoardWriteToolbar from './BoardWriteToolbar';
 import BoardRichEditor from './BoardRichEditor';
 import DraftLoadButton from './DraftLoadButton';
+import PollDraftCard from '@/components/shared/poll/PollDraftCard';
+import PollEditorDialog from '@/components/shared/poll/PollEditorDialog';
 import useBoardWriteStore from '@/stores/useBoardWriteStore';
 import useAnonymousPrefStore from '@/stores/useAnonymousPrefStore';
 import { getBoardCategories } from '@/apis/board';
@@ -84,6 +86,11 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
   const setCategoryId = useBoardWriteStore((s) => s.setCategoryId);
   const setFiles = useBoardWriteStore((s) => s.setFiles);
   const setIsAnonymous = useBoardWriteStore((s) => s.setIsAnonymous);
+  // 투표 (PM 2026-12-09) — 툴바 버튼으로 만들고, 본문 위에 미리보기 카드로 보인다
+  const poll = useBoardWriteStore((s) => s.poll);
+  const pollLocked = useBoardWriteStore((s) => s.pollLocked);
+  const setPoll = useBoardWriteStore((s) => s.setPoll);
+  const [pollEditorOpen, setPollEditorOpen] = useState(false);
   // 새 글에서 고른 익명 체크(체크·해제 모두)는 기기에 기억해 다음 새 글·댓글이 그 값으로 시작한다 (댓글과 같은 한 값).
   // 수정 화면은 그 글 하나의 값을 고치는 것이라 기억하지 않는다 (PM 2026-12-05)
   const setRememberedAnonymous = useAnonymousPrefStore((s) => s.setAnonymous);
@@ -103,8 +110,7 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
   // 게시판이 카테고리를 안 쓰면 관리자용 '중요'만 오고, 그것마저 없으면 칸을 그리지 않는다
   const showCategory = Boolean(board?.categoryMode) || categories.length > 0;
   // '중요'(PINNED)를 골랐을 때만 알림 체크가 보인다 — 중요 글은 열람 회원 전원에게 알림이 가므로 관리자가 끌 수 있어야 한다
-  const pinnedSelected =
-    isAdmin && categories.some((c) => String(c.categoryId) === String(categoryId) && c.code === 'PINNED');
+  const pinnedSelected = isAdmin && categories.some((c) => String(c.categoryId) === String(categoryId) && c.code === 'PINNED');
 
   // 알림 보낼 쪽 (재학생 / 동문회) — 게시판 열람 범위와 내 신분·레벨로 고를 수 있는 쪽이 정해진다
   const memberType = useAuthStore((s) => s.memberType);
@@ -148,9 +154,7 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
 
   // 모바일 전용 첨부 칩(피그마): 파일/이미지 첨부 시 회색 알약 + X 로 표시.
   // 기존 첨부(수정 화면)는 X 로 삭제 표시(토글), 표시된 건 흐리게 + 취소선.
-  const hasAttachments =
-    allowAttachment &&
-    (existingAttachments.length > 0 || (Array.isArray(files) && files.length > 0));
+  const hasAttachments = allowAttachment && (existingAttachments.length > 0 || (Array.isArray(files) && files.length > 0));
 
   const attachmentChips = hasAttachments ? (
     <div className="flex w-full flex-row flex-wrap items-center gap-[6px]">
@@ -185,6 +189,30 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
         ))}
     </div>
   ) : null;
+
+  // 투표 미리보기 + 만들기·고치기 창 (창은 카드와 함께 그려 두 화면에서 같이 쓴다)
+  const pollCard = (
+    <>
+      <PollDraftCard
+        poll={poll}
+        locked={pollLocked}
+        disabled={busy}
+        onEdit={() => setPollEditorOpen(true)}
+        onRemove={() => setPoll(null)}
+      />
+      <PollEditorDialog
+        open={pollEditorOpen}
+        initial={poll}
+        title={poll ? '투표 고치기' : '투표 만들기'}
+        submitText={poll ? '고치기' : '넣기'}
+        onClose={() => setPollEditorOpen(false)}
+        onSubmit={(next) => {
+          setPoll(next);
+          setPollEditorOpen(false);
+        }}
+      />
+    </>
+  );
 
   // ── 모바일 폼 (#183 피그마 리디자인) ─────────────────────────────
   // 라벨 14px/#454545, 입력 40px, 카테고리 옆 120px 저장 버튼(역할 미정 → 표시만).
@@ -223,11 +251,7 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
                     </option>
                   ))}
                 </select>
-                <ChevronDown
-                  className="pointer-events-none absolute right-[12px] text-ink"
-                  size={15}
-                  strokeWidth={2}
-                />
+                <ChevronDown className="pointer-events-none absolute right-[12px] text-ink" size={15} strokeWidth={2} />
               </div>
               {/* 임시저장 불러오기 — PC 와 같은 버튼을 쓴다.
                   예전에는 이 자리에 자체 모달이 따로 있었는데, 불러와도 draftId 를 이어 주지 않아
@@ -258,10 +282,15 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
             files={files}
             onFilesChange={setFiles}
             allowAttachment={allowAttachment}
+            onPoll={() => setPollEditorOpen(true)}
+            pollActive={Boolean(poll)}
+            pollDisabled={busy || pollLocked}
           />
         </div>
 
         {attachmentChips}
+
+        {pollCard}
 
         {/* 본문 (라벨 없는 박스) — 최소 높이만 두고 내용만큼 자란다 */}
         <div className="relative flex min-h-[360px] w-full items-stretch rounded-[4px] border border-line-strong bg-surface focus-within:border-ink">
@@ -288,7 +317,6 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
             </label>
           </div>
         )}
-
       </div>
     );
   }
@@ -315,6 +343,9 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
             files={files}
             onFilesChange={setFiles}
             allowAttachment={allowAttachment}
+            onPoll={() => setPollEditorOpen(true)}
+            pollActive={Boolean(poll)}
+            pollDisabled={busy || pollLocked}
           />
         </BoardWriteBox>
 
@@ -336,11 +367,7 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
               ))}
             </select>
 
-            <ChevronDown
-              className="absolute right-[16px] pointer-events-none text-ink"
-              size={15}
-              strokeWidth={2}
-            />
+            <ChevronDown className="absolute right-[16px] pointer-events-none text-ink" size={15} strokeWidth={2} />
           </BoardWriteBox>
         )}
 
@@ -395,9 +422,7 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
           <span className="text-[14px] tracking-[-0.28px] text-ink-3">임시저장 첨부파일</span>
           {draftAttachments.map((file) => (
             <div key={file.attachmentId} className="flex items-center gap-[8px]">
-              <span className="min-w-0 flex-1 truncate text-[14px] tracking-[-0.28px] text-ink-2">
-                {file.originName}
-              </span>
+              <span className="min-w-0 flex-1 truncate text-[14px] tracking-[-0.28px] text-ink-2">{file.originName}</span>
               <button
                 type="button"
                 onClick={() => removeDraftAttachment(file.attachmentId)}
@@ -418,9 +443,7 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
         <div className="flex flex-col gap-[6px] px-[4px]">
           {files.map((file, index) => (
             <div key={`${file?.name}-${index}`} className="flex items-center gap-[8px]">
-              <span className="min-w-0 flex-1 truncate text-[14px] tracking-[-0.28px] text-ink-3">
-                {file?.name}
-              </span>
+              <span className="min-w-0 flex-1 truncate text-[14px] tracking-[-0.28px] text-ink-3">{file?.name}</span>
               <button
                 type="button"
                 onClick={() => removeFileAt(index)}
@@ -433,6 +456,8 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
           ))}
         </div>
       )}
+
+      {pollCard}
 
       <BoardWriteBox label="내용" heightClass="min-h-[560px] !items-stretch">
         <BoardRichEditor

@@ -183,8 +183,11 @@ const EscapeClearsFormatting = Extension.create({
 const pickImageFiles = (fileList) =>
   Array.from(fileList ?? []).filter((file) => file?.type?.startsWith('image/'));
 
+// uploadImage: 본문 이미지를 올리는 함수(file → { url }). 기본은 게시판 선업로드(boardId 필요).
+// 건의사항처럼 게시판이 아닌 글은 자기 업로드 함수를 넘긴다 (PM 2026-12-09)
 export default function BoardRichEditor({
   boardId,
+  uploadImage,
   value,
   onChange,
   allowUpload = false,
@@ -314,7 +317,8 @@ export default function BoardRichEditor({
   // 업로드를 기다리는 동안 이어서 타이핑해도 그 내용은 그대로다 — 노드만 골라 바꾸기 때문
   const insertImages = useCallback(
     async (files) => {
-      if (!editor || !boardId || files.length === 0) return;
+      const upload = uploadImage ?? (boardId ? (file) => uploadFile(boardId, file, 'inline') : null);
+      if (!editor || !upload || files.length === 0) return;
 
       const entries = files.map((file, index) => ({
         file,
@@ -334,7 +338,7 @@ export default function BoardRichEditor({
           try {
             // usage=inline: 본문 삽입용 → 상세의 첨부파일 목록에는 나오지 않는다
             // eslint-disable-next-line no-await-in-loop
-            const uploaded = await uploadFile(boardId, file, 'inline');
+            const uploaded = await upload(file);
             replaceImage(tempSrc, { src: uploaded?.url ?? '', alt: file.name });
           } catch (error) {
             replaceImage(tempSrc, null);
@@ -345,7 +349,7 @@ export default function BoardRichEditor({
         setUploading(false);
       }
     },
-    [editor, boardId, replaceImage]
+    [editor, boardId, uploadImage, replaceImage]
   );
 
   const handlePaste = (e) => {

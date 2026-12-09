@@ -2,16 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  Heading,
-  Bold,
-  Italic,
-  List,
-  ListOrdered,
-  Minus,
-  Highlighter,
-  FileText,
-} from 'lucide-react';
+import { Heading, Bold, Italic, List, ListOrdered, Minus, Highlighter, FileText, Vote } from 'lucide-react';
 import { useEditorState } from '@tiptap/react';
 
 // 켜진 서식은 진한 색 + 연한 배경, 꺼진 서식은 회색.
@@ -123,7 +114,7 @@ function ToolbarPopover({ anchorRef, width = 196, onClose, children }) {
     >
       {children}
     </div>,
-    document.body
+    document.body,
   );
 }
 
@@ -163,6 +154,10 @@ export default function BoardWriteToolbar({
   files = [],
   onFilesChange,
   allowAttachment = false,
+  // 투표 (PM 2026-12-09) — 게시판마다 켜고 끄지 않는다. 넘기면 버튼이 생긴다. pollActive: 이미 투표가 붙어 있음
+  onPoll,
+  pollActive = false,
+  pollDisabled = false,
 }) {
   const fileInputRef = useRef(null);
   const headingRef = useRef(null);
@@ -228,8 +223,9 @@ export default function BoardWriteToolbar({
     </button>
   );
 
+  // 투표 버튼이 붙어 폰(375)에서 한 칸이 넘쳤다 — 폰 간격만 줄이고, 더 좁은 폰에서 넘치면 왼쪽부터 스크롤되게 safe center (PM 2026-12-09)
   return (
-    <div className="flex h-full w-full items-center justify-center gap-[8px] overflow-x-auto px-[10px] sm:gap-[14px] lg:gap-[20px] lg:px-[16px]">
+    <div className="flex h-full w-full items-center gap-[4px] overflow-x-auto px-[6px] [justify-content:safe_center] sm:gap-[14px] sm:px-[10px] lg:gap-[20px] lg:px-[16px]">
       {/* 제목: 누르면 H1~H6 중에 고른다. 켜져 있으면 단계가 아이콘 옆에 보인다 */}
       {/* flex 여야 다른 버튼과 세로 가운데가 맞는다 — inline span 이면 글자 기준선에 붙어 혼자 떠 보였다 */}
       <span className="relative flex shrink-0 items-center">
@@ -265,7 +261,7 @@ export default function BoardWriteToolbar({
         '배경색',
         Highlighter,
         Boolean(active?.backgroundColor),
-        active?.backgroundColor ?? null
+        active?.backgroundColor ?? null,
       )}
 
       {openPopover === 'heading' && (
@@ -355,6 +351,19 @@ export default function BoardWriteToolbar({
 
           <input ref={fileInputRef} type="file" multiple hidden onChange={handlePickFiles} />
         </>
+      )}
+
+      {onPoll && (
+        <button
+          type="button"
+          onClick={onPoll}
+          disabled={pollDisabled}
+          aria-label={pollActive ? '투표 고치기' : '투표 넣기'}
+          title={pollActive ? '투표 고치기' : '투표 넣기'}
+          className={buttonClass(pollActive)}
+        >
+          <Vote size={22} strokeWidth={2} />
+        </button>
       )}
     </div>
   );

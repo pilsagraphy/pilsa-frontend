@@ -7,8 +7,10 @@ import { getErrorMessage } from '@/apis/auth';
 import { getNotificationMute, setNotificationMute } from '@/apis/notification';
 
 // 글/댓글별 알림 끄기 (PM 2026-10-10). 작성자에게만 보인다 — 알림이 작성자에게만 가므로.
-//   targetType 'post'    = 이 글에 달리는 댓글 알림
-//   targetType 'comment' = 이 댓글에 달리는 답글 알림
+//   targetType 'post'       = 이 글에 달리는 댓글 알림
+//   targetType 'comment'    = 이 댓글에 달리는 답글 알림
+//   targetType 'suggestion' = 이 건의사항에 달리는 답변 알림 (PM 2026-12-09)
+const TARGET_NOUN = { post: '글의 댓글', comment: '댓글의 답글', suggestion: '건의사항의 답변' };
 // 상태는 서버(notification_mutes)에 있다. 처음엔 조회해서 그리고, 누르면 바로 저장한다.
 export default function MuteToggle({ targetType, targetId, className = '', iconOnly = false }) {
   const [muted, setMuted] = useState(null); // null = 조회 중
@@ -34,11 +36,8 @@ export default function MuteToggle({ targetType, targetId, className = '', iconO
     try {
       const next = await setNotificationMute(targetType, targetId, !muted);
       setMuted(next);
-      toast.success(
-        next
-          ? `이 ${targetType === 'post' ? '글의 댓글' : '댓글의 답글'} 알림을 껐어요.`
-          : `이 ${targetType === 'post' ? '글의 댓글' : '댓글의 답글'} 알림을 다시 받아요.`
-      );
+      const noun = TARGET_NOUN[targetType] ?? '글·댓글';
+      toast.success(next ? `이 ${noun} 알림을 껐어요.` : `이 ${noun} 알림을 다시 받아요.`);
     } catch (error) {
       toast.error(getErrorMessage(error, '알림 설정을 저장하지 못했습니다.'));
     } finally {
@@ -56,7 +55,15 @@ export default function MuteToggle({ targetType, targetId, className = '', iconO
       disabled={muted === null || busy}
       aria-pressed={Boolean(muted)}
       aria-label={label}
-      title={muted ? '이 글·댓글의 알림이 꺼져 있어요' : '이 글·댓글의 알림을 끕니다'}
+      title={
+        targetType === 'suggestion'
+          ? muted
+            ? '이 건의사항의 답변 알림이 꺼져 있어요'
+            : '이 건의사항의 답변 알림을 끕니다'
+          : muted
+            ? '이 글·댓글의 알림이 꺼져 있어요'
+            : '이 글·댓글의 알림을 끕니다'
+      }
       className={className}
     >
       <Icon size={iconOnly ? 18 : 16} strokeWidth={1.6} aria-hidden />
