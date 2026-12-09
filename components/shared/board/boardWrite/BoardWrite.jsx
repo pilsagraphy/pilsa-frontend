@@ -15,14 +15,14 @@ import { pinnedNotifyState } from '@/lib/audience';
 import { ROUTES } from '@/constants/routes';
 import AppLoading from '@/components/common/AppLoading';
 import { AUTO_SAVE_INTERVAL_MS, buildDraftBody, draftSignature, isDraftEmpty } from '@/lib/draft';
+import { appendPollToFormData, validatePoll } from '@/lib/poll';
 import { createDraft } from '@/apis/draft';
 import { alertDialog, confirmDialog } from '@/stores/useDialogStore';
 
 const MESSAGE_CLASS = 'px-4 py-12 text-center text-sm text-ink-3 lg:py-20 lg:text-base';
 
 // 자동저장 안내 문구에 쓰는 'HH:mm'
-const formatClock = (date) =>
-  `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+const formatClock = (date) => `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
 
 // 공통게시판 글쓰기.
 // 게시판 정책(플래그)에 따라 카테고리·첨부·익명 입력 노출 여부가 달라진다.
@@ -91,6 +91,7 @@ export default function BoardWrite({ boardId }) {
       categoryId: form.categoryId || '',
       isAnonymous: board?.allowAnonymous ? form.isAnonymous : false,
       attachmentIds: form.draftAttachments.map((file) => file.attachmentId),
+      poll: form.poll,
     });
   }, [board]);
 
@@ -106,6 +107,13 @@ export default function BoardWrite({ boardId }) {
       return;
     }
     // 카테고리는 선택 사항이다 — 고르지 않으면 categoryId 없이 보낸다.
+    // 투표는 보내기 전에 한 번 더 본다 — 임시저장에서 이어받은 투표는 덜 채워져 있을 수 있다
+    const { poll } = useBoardWriteStore.getState();
+    const pollError = validatePoll(poll);
+    if (pollError) {
+      alertDialog(pollError);
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -139,6 +147,9 @@ export default function BoardWrite({ boardId }) {
           });
         }
       }
+
+      // 투표 (PM 2026-12-09) — 게시판마다 켜고 끄는 설정은 없다
+      if (poll) appendPollToFormData(formData, poll);
 
       // 초안을 발행하는 경우 — 서버가 발행과 같은 트랜잭션에서 그 초안을 지운다
       if (draftId) formData.append('draftId', String(draftId));
@@ -364,10 +375,7 @@ export default function BoardWrite({ boardId }) {
 
       // 아직 초안이 아니면(한 번도 저장하지 않았으면) 쓴 내용 전부가 미저장이다.
       // 초안이면 마지막 저장 지문과 달라졌는지로 판단한다.
-      const isDirty =
-        hasPendingFiles ||
-        !form.draftId ||
-        draftSignature(currentDraftBodyRef.current()) !== lastSavedRef.current;
+      const isDirty = hasPendingFiles || !form.draftId || draftSignature(currentDraftBodyRef.current()) !== lastSavedRef.current;
 
       if (isEmpty || !isDirty) return;
 
@@ -409,16 +417,9 @@ export default function BoardWrite({ boardId }) {
   return (
     <form onSubmit={handleSubmit} className="mx-auto flex max-w-[1000px] flex-col gap-[20px] px-4 py-4 sm:px-6 sm:py-7 lg:p-8">
       <div className="flex w-full flex-col gap-6 lg:gap-[36px]">
-        <h1 className="text-[24px] leading-[1.5] tracking-[-0.48px] font-bold text-ink">
-          {board?.boardName ?? ''} 글쓰기
-        </h1>
+        <h1 className="text-[24px] leading-[1.5] tracking-[-0.48px] font-bold text-ink">{board?.boardName ?? ''} 글쓰기</h1>
 
-        <BoardWriteForm
-          boardId={boardId}
-          board={board}
-          enableDraft
-          busy={submitting || savingDraft || autoSaving}
-        />
+        <BoardWriteForm boardId={boardId} board={board} enableDraft busy={submitting || savingDraft || autoSaving} />
       </div>
       {/* 자동저장 안내. 이미 초안이 된 글만 자동으로 지키므로, 저장하기 전에는 아무것도 띄우지 않는다.
           조용히 도는 동작이라 성공·실패를 알려줄 자리가 필요해서 둔 한 줄이다.
@@ -426,9 +427,7 @@ export default function BoardWrite({ boardId }) {
       <p
         role="status"
         aria-live="polite"
-        className={`min-h-[22px] text-[14px] tracking-[-0.28px] ${
-          autoSaveError ? 'text-alert' : 'text-ink-3'
-        }`}
+        className={`min-h-[22px] text-[14px] tracking-[-0.28px] ${autoSaveError ? 'text-alert' : 'text-ink-3'}`}
       >
         {draftId ? autoSaveError || savedNotice : ''}
       </p>

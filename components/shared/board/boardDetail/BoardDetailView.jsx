@@ -5,7 +5,9 @@ import { useRouter } from 'next/navigation';
 
 import useBoard from '@/hooks/useBoard';
 import useApiRequest from '@/hooks/useApiRequest';
-import { getBoardPost } from '@/apis/board';
+import { addBoardPostPollOption, closeBoardPostPoll, getBoardPost, voteBoardPostPoll } from '@/apis/board';
+import { getErrorMessage } from '@/apis/auth';
+import PollCard from '@/components/shared/poll/PollCard';
 import { ROUTES } from '@/constants/routes';
 
 import BoardHead from './BoardHead';
@@ -28,16 +30,14 @@ export default function BoardDetailView({ boardId, postId, sort = 'created', lis
 
   // 목록으로 돌아갈 주소. 넘어올 때 실어 온 상태(페이지·검색어 등)를 그대로 붙여
   // 보고 있던 목록 화면이 복원되게 한다.
-  const listPath = listQuery
-    ? `${ROUTES.BOARD(boardId)}?${listQuery}`
-    : ROUTES.BOARD(boardId);
+  const listPath = listQuery ? `${ROUTES.BOARD(boardId)}?${listQuery}` : ROUTES.BOARD(boardId);
 
   const fetchDetail = useCallback(
     () =>
       run(() => getBoardPost(boardId, postId, sort), {
         fallbackMessage: '게시글을 불러오지 못했습니다.',
       }),
-    [run, boardId, postId, sort]
+    [run, boardId, postId, sort],
   );
 
   useEffect(() => {
@@ -142,6 +142,30 @@ export default function BoardDetailView({ boardId, postId, sort = 'created', lis
         <div className="flex flex-col">
           <BoardContent content={post.content} />
 
+          {/* 투표 (PM 2026-12-09) — 본문 바로 아래. 결과는 마감 전에도 보이고, 마감은 글쓴이만 */}
+          {post.poll && (
+            <div className="mt-4 lg:mt-6">
+              <PollCard
+                poll={post.poll}
+                onVote={(optionIds) =>
+                  voteBoardPostPoll(boardId, post.postId, optionIds).catch((err) => {
+                    throw new Error(getErrorMessage(err, '투표하지 못했어요.'));
+                  })
+                }
+                onClose={() =>
+                  closeBoardPostPoll(boardId, post.postId).catch((err) => {
+                    throw new Error(getErrorMessage(err, '마감하지 못했어요.'));
+                  })
+                }
+                onAddOption={(label) =>
+                  addBoardPostPollOption(boardId, post.postId, label).catch((err) => {
+                    throw new Error(getErrorMessage(err, '선택지를 보태지 못했어요.'));
+                  })
+                }
+              />
+            </div>
+          )}
+
           {/* 본문 아래 여백은 본문 위쪽(글 정보 ↔ 본문) 간격과 같은 값으로 맞춘다 */}
           <div className="mt-2 h-px w-full bg-line lg:mt-[15px]" />
 
@@ -164,12 +188,7 @@ export default function BoardDetailView({ boardId, postId, sort = 'created', lis
       </div>
 
       {board?.allowComment && (
-        <BoardComments
-          boardId={boardId}
-          postId={post.postId}
-          board={board}
-          commentCount={post.commentCount}
-        />
+        <BoardComments boardId={boardId} postId={post.postId} board={board} commentCount={post.commentCount} />
       )}
 
       {/* 서버의 prevPost = 먼저 쓰인(오래된) 글, nextPost = 나중에 쓰인(새) 글. '다음 글' = 더 최신 글 (PM, 10/10). */}

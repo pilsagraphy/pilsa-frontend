@@ -8,9 +8,14 @@ export const ROUTES = {
   ABOUT: `${BASE_PATH}about`,
   ABOUT_INTRO: `${BASE_PATH}about/intro`,
   ABOUT_HISTORY: `${BASE_PATH}about/history`,
-  ABOUT_LOGO: `${BASE_PATH}about/logo`,
+  // 브랜드CI 는 단독 메뉴였다가 동아리 소개의 조직도 밑으로 옮겼다 (PM 2026-12-09). 옛 주소 /about/logo 는 여기로 넘긴다
+  ABOUT_BRAND_CI: `${BASE_PATH}about/intro#brand-ci`,
   ABOUT_HONOR: `${BASE_PATH}about/honor`,
   ABOUT_LEADER: `${BASE_PATH}about/leader`,
+  // 건의사항 (ABOUT PILSA 맨 밑, PM 2026-12-09) — 소개 묶음 경로지만 로그인한 회원 전용이라 PUBLIC_ROUTES 에는 넣지 않는다
+  ABOUT_SUGGESTIONS: `${BASE_PATH}about/suggestions`,
+  ABOUT_SUGGESTION_WRITE: `${BASE_PATH}about/suggestions/write`,
+  ABOUT_SUGGESTION: (suggestionId) => `${BASE_PATH}about/suggestions/${encodeURIComponent(suggestionId)}`,
   CALENDAR: `${BASE_PATH}calendar`,
   GALLERY: `${BASE_PATH}gallery`,
   GUESTBOOK: `${BASE_PATH}guestbook`,
@@ -70,6 +75,8 @@ export const ROUTES = {
   ADMIN_INTRO: `${BASE_PATH}admin/operations/intro`, // 동아리 소개 문단 관리 (2026-10-11)
   ADMIN_HISTORY: `${BASE_PATH}admin/operations/history`, // 연혁 관리 (2026-10-11)
   ADMIN_DONATIONS: `${BASE_PATH}admin/operations/donations`, // 명예의 전당 관리 (2026-10-11)
+  ADMIN_SUGGESTIONS: `${BASE_PATH}admin/operations/suggestions`, // 건의사항 관리 (메뉴 관리 하위, 2026-12-09)
+  ADMIN_SUGGESTION: (suggestionId) => `${BASE_PATH}admin/operations/suggestions/${encodeURIComponent(suggestionId)}`,
 };
 
 // 비로그인 접근 가능
@@ -77,7 +84,6 @@ export const PUBLIC_ROUTES = [
   ROUTES.ABOUT,
   ROUTES.ABOUT_INTRO,
   ROUTES.ABOUT_HISTORY,
-  ROUTES.ABOUT_LOGO,
   ROUTES.ABOUT_HONOR,
   ROUTES.ABOUT_LEADER,
   ROUTES.CALENDAR,

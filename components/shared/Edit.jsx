@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 
 import BoardWriteForm from '@/components/shared/board/boardWrite/BoardWriteForm';
 import useBoard from '@/hooks/useBoard';
+import { appendPollToFormData, toEditablePoll, validatePoll } from '@/lib/poll';
 import useBoardWriteStore from '@/stores/useBoardWriteStore';
 import useAuthStore from '@/stores/useAuthStore';
 import { getBoardPost, getBoardCategories, updateBoardPost } from '@/apis/board';
@@ -79,6 +80,10 @@ export default function Edit({ boardId, postId }) {
           // 이미 붙어 있는 첨부를 폼에 실어 화면에 보여주고, 지울 것만 골라내게 한다
           existingAttachments: Array.isArray(detail?.attachments) ? detail.attachments : [],
           deleteAttachmentIds: [],
+          // 투표 (PM 2026-12-09) — 누군가 투표했으면 잠근다. 안 만지면 그대로 둔다(pollDirty=false)
+          poll: toEditablePoll(detail?.poll),
+          pollLocked: Boolean(detail?.pollLocked),
+          pollDirty: false,
         });
       } catch (error) {
         if (!isMounted) return;
@@ -108,6 +113,13 @@ export default function Edit({ boardId, postId }) {
       return;
     }
     // 카테고리는 선택 사항이다 — 고르지 않으면 categoryId 없이 보낸다.
+    const { poll, pollDirty, pollLocked } = useBoardWriteStore.getState();
+    const sendPoll = pollDirty && !pollLocked;
+    const pollError = sendPoll ? validatePoll(poll) : null;
+    if (pollError) {
+      alertDialog(pollError);
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -136,6 +148,12 @@ export default function Edit({ boardId, postId }) {
             if (file) formData.append('files', file);
           });
         }
+      }
+
+      // 투표 — 만졌을 때만 보낸다: 뺐으면 removePoll, 바꿨으면 새 투표 (표가 생긴 투표는 서버가 409)
+      if (sendPoll) {
+        if (poll) appendPollToFormData(formData, poll);
+        else formData.append('removePoll', 'true');
       }
 
       await updateBoardPost(boardId, postId, formData);
@@ -177,9 +195,7 @@ export default function Edit({ boardId, postId }) {
   return (
     <form onSubmit={handleSubmit} className="mx-auto flex max-w-[1000px] flex-col gap-[20px] p-8">
       <div className="flex w-full flex-col gap-[36px]">
-        <h1 className="text-[24px] leading-[1.5] tracking-[-0.48px] font-bold text-ink">
-          {board?.boardName ?? ''} 글 수정
-        </h1>
+        <h1 className="text-[24px] leading-[1.5] tracking-[-0.48px] font-bold text-ink">{board?.boardName ?? ''} 글 수정</h1>
 
         <BoardWriteForm boardId={boardId} board={board} isEdit />
       </div>

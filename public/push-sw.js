@@ -25,6 +25,12 @@ function resolveNotificationUrl(data) {
   } else if (data && data.targetType === 'event' && data.targetId != null) {
     // 새 일정 알림 — 달력이 ?eventId= 를 읽어 그 일정을 펼친다
     url = '/calendar?eventId=' + encodeURIComponent(data.targetId);
+  } else if (data && data.targetType === 'suggestion' && data.targetId != null) {
+    // 내 건의사항에 답변 (lib/notificationRoute.js 와 같은 규칙)
+    url = '/about/suggestions/' + encodeURIComponent(data.targetId);
+  } else if (data && data.targetType === 'admin_suggestion' && data.targetId != null) {
+    // 새 건의사항 접수 — 관리자 건의사항 관리 상세
+    url = '/admin/operations/suggestions/' + encodeURIComponent(data.targetId);
   } else if (data && ADMIN_TASK_ROUTES[data.targetType]) {
     // 관리자 할 일 — 졸업생 신분 변경 · 재등록 · 이 주의 문장 (lib/notificationRoute.js 와 같은 표)
     url = ADMIN_TASK_ROUTES[data.targetType];

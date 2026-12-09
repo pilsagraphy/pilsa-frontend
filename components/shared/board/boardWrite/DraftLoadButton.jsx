@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 
+import { toEditablePoll } from '@/lib/poll';
 import useBoardWriteStore from '@/stores/useBoardWriteStore';
 import useDraftStore from '@/stores/useDraftStore';
 import DraftLoadModal from './DraftLoadModal';
@@ -49,10 +50,7 @@ export default function DraftLoadButton({ boardId, disabled = false }) {
     // 쓰던 내용이 있으면 그대로 사라지므로 한 번 묻는다.
     // 골라만 둔 첨부(아직 서버에 올리지 않은 File)도 함께 사라지므로 같이 센다.
     const hasDraftInProgress = Boolean(title.trim() || content.trim() || files.length > 0);
-    if (
-      hasDraftInProgress &&
-      !await confirmDialog('불러오면 지금 작성 중인 내용이 사라집니다. 계속하시겠습니까?')
-    ) {
+    if (hasDraftInProgress && !(await confirmDialog('불러오면 지금 작성 중인 내용이 사라집니다. 계속하시겠습니까?'))) {
       return;
     }
 
@@ -73,6 +71,8 @@ export default function DraftLoadButton({ boardId, disabled = false }) {
       draftId: detail.draftId,
       // 초안에 딸린 첨부는 이미 서버에 올라가 있다 → id 로만 다룬다
       draftAttachments: Array.isArray(detail.attachments) ? detail.attachments : [],
+      // 작성 중이던 투표 (PM 2026-12-09)
+      poll: toEditablePoll(detail.poll),
     });
 
     setOpen(false);
@@ -82,11 +82,7 @@ export default function DraftLoadButton({ boardId, disabled = false }) {
   // 서버는 물리 삭제다 — DB 행은 물론 딸린 첨부의 파일까지 지워지고 되돌릴 수 없다.
   const handleDelete = async (draft) => {
     const label = draft.title?.trim() || '(제목 없음)';
-    if (
-      !await confirmDialog(
-        `'${label}' 임시저장 글을 삭제하시겠습니까?\n첨부한 파일까지 함께 지워지고 되돌릴 수 없습니다.`
-      )
-    ) {
+    if (!(await confirmDialog(`'${label}' 임시저장 글을 삭제하시겠습니까?\n첨부한 파일까지 함께 지워지고 되돌릴 수 없습니다.`))) {
       return;
     }
 
@@ -124,9 +120,9 @@ export default function DraftLoadButton({ boardId, disabled = false }) {
             폭이 135px 로 고정이라 글자 간격까지 시안 값을 그대로 쓴다. */}
         <span className="whitespace-nowrap text-center text-[16px] leading-[1.6] font-medium tracking-[-0.32px] text-white">
           <span>저장</span>
-          <span className="tracking-[6.4px]">{' '}</span>
+          <span className="tracking-[6.4px]"> </span>
           <span>|</span>
-          <span className="tracking-[6.4px]">{' '}</span>
+          <span className="tracking-[6.4px]"> </span>
           <span>{drafts.length}</span>
         </span>
       </button>

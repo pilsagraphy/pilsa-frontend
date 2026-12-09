@@ -15,7 +15,8 @@ function Divider() {
 // 첨부 정적 서빙은 폐지됐다 — fileUrl 은 Authorization 이 필요한 API 주소라서
 // <a href> 나 <img src> 에 그대로 넣으면 열리지 않는다.
 // 그래서 클릭 시 fetch(+토큰) → blob 으로 받아 내려준다.
-export default function BoardAttachments({ attachments = [] }) {
+// fetchFile: 파일을 받아 오는 함수 — 기본은 게시판 파일(getFile). 건의사항은 getSuggestionFile 을 넘긴다 (PM 2026-12-09)
+export default function BoardAttachments({ attachments = [], fetchFile = getFile }) {
   const [downloadingId, setDownloadingId] = useState(null);
   const isMdUp = useMinWidthMd();
 
@@ -29,7 +30,7 @@ export default function BoardAttachments({ attachments = [] }) {
     try {
       setDownloadingId(fileId);
 
-      const blob = await getFile(fileId);
+      const blob = await fetchFile(fileId);
 
       // blob URL 은 쓰고 나서 바로 회수한다 (안 하면 탭이 살아 있는 동안 메모리에 남는다)
       const url = URL.createObjectURL(blob);

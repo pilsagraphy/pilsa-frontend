@@ -23,7 +23,7 @@ const daysAgo = (iso) => {
 };
 
 const BAN_LABEL = { none: '제재 없음', temporary: '기간 정지', permanent: '영구 차단' };
-const SETTING_LABEL = { COMMENT: '댓글', REPLY: '답글', PINNED_POST: '중요 글', EVENT: '일정' };
+const SETTING_LABEL = { COMMENT: '댓글', REPLY: '답글', PINNED_POST: '중요 글', EVENT: '일정', SUGGESTION_ANSWER: '건의 답변', SUGGESTION_NEW: '새 건의' };
 
 function Card({ title, children, aside = null }) {
   return (
