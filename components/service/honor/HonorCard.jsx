@@ -1,32 +1,28 @@
-import Image from 'next/image';
-
-// 액자 크기는 한 단계씩 줄였다 (240/180/140/200 → 170/130/104/140). 큰 얼굴 사진이 화면을 차지해 부담스럽다는 PM 의견 (2026-09-20)
+// 명예의 전당 발전기금 후원자 한 칸 — 이름 · 학번 · 학과 (PM 2026-12-09).
+// 예전엔 액자 프레임 안에 얼굴 사진을 넣었는데(크기는 2026-09-20 에 한 단계 줄였다), 사진을 빼고 그 자리에 학번을 보인다.
+// 학번은 서버가 입학년도(admissionYear, 예: 2017)만 내려 준다 — 공개 화면이라 학번 전체는 받지도 않는다. 화면 표기는 "17학번".
 const HonorCard = ({ data, rankType }) => {
   const props = {
     first: {
       w: 'w-full max-w-[170px]',
-      gap: 'gap-5',
-      info: 'text-[16px] font-semibold leading-[28px]',
-      insert: 'inset-[12%]', // 액자 두께에 맞게 조절
+      pad: 'px-5 py-6',
+      info: 'text-[16px] leading-[28px]',
     },
     top: {
       w: 'w-full max-w-[130px]',
-      gap: 'gap-4',
-      info: 'text-[16px] font-semibold',
-      insert: 'inset-[12%]',
+      pad: 'px-4 py-5',
+      info: 'text-[16px]',
     },
     normal: {
       w: 'w-full max-w-[104px]',
-      gap: 'gap-3',
+      pad: 'px-3 py-4',
       info: 'text-[12px]',
-      insert: 'inset-[12%]',
     },
     // 후원자가 몇 명 없을 때. 등수로 크기를 가르지 않고 모두 같은 크기로 세운다
     equal: {
       w: 'w-full max-w-[140px]',
-      gap: 'gap-4',
-      info: 'text-[15px] font-semibold leading-[26px]',
-      insert: 'inset-[12%]',
+      pad: 'px-4 py-5',
+      info: 'text-[15px] leading-[26px]',
     },
   };
 
@@ -34,40 +30,19 @@ const HonorCard = ({ data, rankType }) => {
 
   const isAnonymous = Boolean(data.isAnonymous);
   const displayName = isAnonymous ? '익명' : data.displayName;
-
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || '';
-  const imageUrl = data.photoUrl ? `${baseUrl}${data.photoUrl}` : null;
+  // 익명·탈퇴·회원 미연결이면 admissionYear 가 null 로 와서 학번 줄을 그리지 않는다
+  const classOf = !isAnonymous && data.admissionYear ? `${String(data.admissionYear).slice(-2)}학번` : null;
 
   return (
-    <div className={`flex flex-col items-center ${style.w} ${style.gap}`}>
-      {/* 프레임 + 이미지 영역 */}
-      <div className="relative w-full aspect-[3/4]">
-        {/* 이미지 영역 (액자 안쪽) */}
-        <div className={`absolute ${style.insert} overflow-hidden bg-line`}>
-          {!isAnonymous && imageUrl && (
-            <Image src={imageUrl} alt={data.displayName} fill className="object-cover" />
-          )}
-        </div>
-        {/* 프레임 영역 */}
-        <Image
-          src="/images/honor/frame.png"
-          alt="frame"
-          fill
-          className="object-contain pointer-events-none select-none"
-          priority={rankType === 'first'}
-        />
-      </div>
-
-      {/* 인포 영역 — 이름과 소속만. 남긴 말은 칸 크기에 따라 넘치거나 줄이 뒤틀려 빼 두었다 */}
-      <div className={`text-center ${style.info}`}>
-        <p className="font-semibold">{displayName}</p>
-        {!isAnonymous && (
-          <>
-            <p>{data.affiliation}</p>
-            <p>{data.major}</p>
-          </>
-        )}
-      </div>
+    <div className={`flex flex-col items-center rounded-[8px] border border-line text-center ${style.w} ${style.pad} ${style.info}`}>
+      <p className="font-semibold text-ink">{displayName}</p>
+      {!isAnonymous && (
+        <>
+          {classOf && <p className="text-ink-3">{classOf}</p>}
+          {data.affiliation && <p className="text-ink-3">{data.affiliation}</p>}
+          {data.major && <p className="text-ink-3">{data.major}</p>}
+        </>
+      )}
     </div>
   );
 };
