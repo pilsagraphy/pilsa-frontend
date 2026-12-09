@@ -331,7 +331,7 @@ const Sidebar = () => {
         // 왼쪽으로 쓸어 닫기는 위 document 리스너가 화면 전체에서 처리한다
         className={`
           fixed top-0 left-0 h-[100dvh] overflow-y-auto overscroll-contain bg-surface z-[60] flex flex-col border-r border-line
-          w-[210px] pl-9 py-6 tablet:w-[240px] tablet:pl-[80px] tablet:py-10
+          w-[210px] pl-9 pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] tablet:w-[240px] tablet:pl-[80px] tablet:py-10
           transition-transform duration-300 ease-in-out
           tablet:h-full tablet:overflow-visible
           ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'}
@@ -464,8 +464,12 @@ const Sidebar = () => {
           </div>
         )}
 
-        {/* 상단 메뉴 ↔ 하단 영역 간격: 최대 130px, 최소 40px, 그보다 좁아지면 스크롤 */}
-        <div className="flex-1 min-h-[40px] max-h-[130px]" aria-hidden />
+        {/* 상단 메뉴 ↔ 하단 영역 간격.
+            - 폰: 남는 높이를 전부 먹어 하단 영역(관리자 이동·마이페이지·로그아웃)을 서랍 바닥에 붙인다. 예전엔 PC 와 같이 최대 130px 로 묶여
+              메뉴를 접으면 하단 영역이 따라 올라오고 그 아래가 통째로 비었다 (PM 2026-12-09). 홈 막대 높이는 aside 아래 여백이 맡는다
+            - PC(tablet 이상): 그대로 최대 130px — 사이드바가 판이 아니라 본문 옆 글줄이라, 바닥에 붙이면 메뉴와 하단 영역이 화면 끝까지 벌어진다
+            - 최소 40px, 그보다 좁아지면 스크롤 */}
+        <div className="flex-1 min-h-[40px] tablet:max-h-[130px]" aria-hidden />
 
         {/* 하단 영역 */}
         <div className="flex flex-col items-start gap-4">
