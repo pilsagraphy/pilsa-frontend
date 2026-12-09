@@ -3,12 +3,12 @@
 import { TableCell, TableRow } from '@/components/ui/table';
 import CategoryBadge from './CategoryBadge';
 import { cn } from '@/lib/utils';
-import { Paperclip } from 'lucide-react';
+import { Image as ImageIcon, Paperclip } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ROUTES } from '@/constants/routes';
 
 // 목록 응답 항목: postId, title, authorName, likeCount, viewCount, commentCount,
-//                categoryName, isPinned, isAnonymous, hasAttachment, created
+//                categoryName, isPinned, isAnonymous, hasAttachment, hasImage, created
 export default function PostRow({ post, boardId, board, listQuery = '' }) {
   const router = useRouter();
 
@@ -42,11 +42,16 @@ export default function PostRow({ post, boardId, board, listQuery = '' }) {
         {post.postId}
       </TableCell>
 
-      {/* 2. 제목 (카테고리/중요 배지 + 제목 + 첨부 아이콘) */}
+      {/* 2. 제목 (카테고리/중요 배지 + 제목 + 본문 이미지·첨부 아이콘) */}
       <TableCell className="text-left min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           {badgeLabel && <CategoryBadge>{badgeLabel}</CategoryBadge>}
           <span className="truncate">{post.title}</span>
+          {post.hasImage && (
+            <span className="flex-shrink-0 text-ink-3">
+              <ImageIcon size={16} />
+            </span>
+          )}
           {post.hasAttachment && (
             <span className="flex-shrink-0 text-ink-3">
               <Paperclip size={16} />

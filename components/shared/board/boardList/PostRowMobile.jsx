@@ -1,6 +1,6 @@
 'use client';
 
-import { Eye, Heart, MessageCircle, Paperclip } from 'lucide-react';
+import { Eye, Heart, Image as ImageIcon, MessageCircle, Paperclip } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 import { ROUTES } from '@/constants/routes';
@@ -36,6 +36,8 @@ export default function PostRowMobile({ post, boardId, listQuery = '', allowComm
           <span className="min-w-0 truncate text-[16px] font-medium leading-[1.6] tracking-[-0.04em] text-ink-2">
             {post.title}
           </span>
+          {/* 본문 이미지 → 첨부 순 (PM 2026-12-09). 아이콘은 제목보다 먼저 자리를 잡는다 */}
+          {post.hasImage && <ImageIcon size={16} className="shrink-0 text-ink-3" />}
           {post.hasAttachment && <Paperclip size={16} className="shrink-0 text-ink-3" />}
         </span>
         {/* 글쓴이는 줄의 오른쪽 끝에 (제목이 짧아도 끝에 붙는다) */}

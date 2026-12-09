@@ -15,7 +15,7 @@ import SortSelect from '@/components/shared/board/boardList/SortSelect';
 import BoardSelect, { BOARD_FILTER_ALL } from '@/components/shared/board/boardList/BoardSelect';
 import SearchInput from '@/components/shared/board/boardList/SearchInput';
 
-import { Eye, Heart, MessageCircle, Paperclip } from 'lucide-react';
+import { Eye, Heart, Image as ImageIcon, MessageCircle, Paperclip } from 'lucide-react';
 import CategoryBadge from '@/components/shared/board/boardList/CategoryBadge';
 import { useRouter } from 'next/navigation';
 import { getBoards } from '@/apis/board';
@@ -185,6 +185,7 @@ export default function MyPageBoard() {
                   <span className="min-w-0 truncate text-[16px] font-medium leading-[1.6] tracking-[-0.04em] text-ink-2">
                     {isComments ? row.postTitle : row.title}
                   </span>
+                  {!isComments && row.hasImage && <ImageIcon size={16} className="shrink-0 text-ink-3" />}
                   {!isComments && row.hasAttachment && (
                     <Paperclip size={16} className="shrink-0 text-ink-3" />
                   )}
@@ -289,6 +290,7 @@ export default function MyPageBoard() {
                     <TableCell className="max-w-0 text-left">
                       <div className="flex min-w-0 items-center gap-2">
                         <span className="min-w-0 truncate">{title}</span>
+                        {!isComments && row.hasImage && <ImageIcon size={16} className="shrink-0 text-ink-3" />}
                         {!isComments && row.hasAttachment && (
                           <Paperclip size={16} className="shrink-0 text-ink-3" />
                         )}
