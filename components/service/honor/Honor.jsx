@@ -80,15 +80,15 @@ export default function Honor() {
 
       {!loading && !error && totalCount === 0 && (
         <p className="py-16 text-center text-[14px] text-ink-3">
-          아직 등록된 후원자가 없습니다.
+          아직 등록된 발전기금 후원자가 없습니다.
         </p>
       )}
 
-      {/* 후원자 — 아래 '홈페이지 개발자'와 같은 급의 제목을 단다 */}
+      {/* 발전기금 후원자 — 아래 '홈페이지 개발자'와 같은 급의 제목을 단다. '후원자' → '발전기금 후원자' (PM 2026-12-09) */}
       {!loading && !error && totalCount > 0 && (
         <div className="flex flex-col gap-[4px]">
           <h3 className="font-['Pretendard',sans-serif] text-[20px] font-semibold leading-[1.5] tracking-[-0.4px] text-ink md:text-[22px]">
-            후원자
+            발전기금 후원자
           </h3>
           <p className="text-[14px] leading-[1.6] tracking-[-0.28px] text-ink-3">
             필사그래피 운영에 힘을 보태 주신 분들
