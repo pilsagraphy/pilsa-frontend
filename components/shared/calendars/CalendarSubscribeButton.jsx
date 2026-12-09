@@ -13,7 +13,8 @@ import { getCalendarLinkStatus, getCalendarLinkUrl } from '@/apis/google';
 import { getNaverCalendarLinkUrl, getNaverCalendarStatus } from '@/apis/naverCalendar';
 import { getKakaoCalendarLinkUrl, getKakaoCalendarStatus } from '@/apis/kakaoCalendar';
 import { canSeeAlumni } from '@/lib/audience';
-import { createIcsFeed, getIcsFeed, icsWebcalUrl } from '@/apis/calendarScope';
+import { createIcsFeed, getIcsFeed, icsWebcalUrl, isReceiving, updateCalendarScopes } from '@/apis/calendarScope';
+import { ADD_EVENT_PARAM } from '@/lib/singleEventAdd';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -76,6 +77,7 @@ const OPTIONS = [
   { key: 'ios', label: '아이폰', calendarLabel: '아이폰 캘린더', Logo: AppleLogo, bg: 'bg-[#f2f2f7]', fg: 'text-[#111]', border: 'border-[#d1d1d6]', note: '기본 캘린더 앱이 구독해요', iosOnly: true },
 ];
 const optionOf = (key) => OPTIONS.find((o) => o.key === key);
+const RESULT_KEY = { google: 'calendar', naver: 'ncalendar', kakao: 'kcalendar' };
 
 // 브랜드 버튼 — 선택 화면과 2단계 실행 버튼이 같은 모양
 function BrandButton({ option, children, sub, onClick, disabled }) {
@@ -125,6 +127,8 @@ export default function CalendarSubscribeButton() {
   // 동의 화면에서 돌아온 결과 안내 — 읽은 뒤 쿼리는 지운다 (useSearchParams 는 Suspense 를 요구해 쓰지 않는다)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    // '이 일정만 담기'로 연동하고 돌아온 경우는 구독이 아니다 — 그 결과는 달력(lib/singleEventAdd)이 알린다 (PM 2026-12-09)
+    if (params.has(ADD_EVENT_PARAM)) return;
     for (const [key, results] of Object.entries(CALENDAR_RESULT)) {
       const entry = results[params.get(key)];
       if (!entry) continue;
@@ -198,6 +202,27 @@ export default function CalendarSubscribeButton() {
     }
   };
 
+  // '이 일정만 담기'로 받기 없이 연동해 둔 캘린더 — 동의 화면을 다시 거치지 않고 받기 스위치만 켠다 (PM 2026-12-09)
+  const startReceiving = async (which) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const next = canChoose ? scopes : { student: true, alumni: false };
+      const result = await updateCalendarScopes(which, next);
+      const setStatus = which === 'google' ? setGoogle : which === 'naver' ? setNaver : setKakao;
+      setStatus((prev) => ({
+        ...prev,
+        syncStudent: result?.syncStudent ?? next.student,
+        syncAlumni: result?.syncAlumni ?? next.alumni,
+      }));
+      toast.success(CALENDAR_RESULT[RESULT_KEY[which]].linked[1]);
+      close();
+    } catch (err) {
+      toast.error(err?.response?.data?.message ?? `${optionOf(which).label} 구독을 시작하지 못했어요`);
+      setBusy(false);
+    }
+  };
+
   const primaryBtn = 'h-[48px] w-full rounded-[4px] bg-inverse text-[16px] text-inverse-fg hover:bg-inverse-2 disabled:opacity-60';
   const outlineBtn = 'h-[48px] flex-1 rounded-[4px] border-line-strong text-[15px] text-ink';
   const close = () => {
@@ -206,7 +231,8 @@ export default function CalendarSubscribeButton() {
   };
 
   const statusOf = { google, naver, kakao, ios: ics };
-  const linkedOf = (key) => !!statusOf[key]?.linked;
+  // 구독 중 = 연동했고 받는 일정이 있다. '이 일정만 담기'로 받기 없이 연동만 한 상태는 구독 중이 아니다 (PM 2026-12-09)
+  const linkedOf = (key) => (key === 'ios' ? !!statusOf[key]?.linked : isReceiving(statusOf[key]));
   const loadingOf = (key) => statusOf[key] === undefined;
 
   // 화면 내용 — 단계별
@@ -299,9 +325,12 @@ export default function CalendarSubscribeButton() {
           : `${who ? `${who} ` : ''}${o.calendarLabel}에 새 일정·변경·삭제가 자동으로 반영돼요 (반영까지 최대 10분). ${receivingText}연동 관리는 마이페이지 → 설정에서.`;
       footer = null; // 이미 구독 중 — 확인 버튼 없이 아래 "다른 캘린더 고르기 · 닫기" 만 (PM 2026-10-13)
     } else {
+      // 받기 없이 연동만 해 둔 상태면 동의 화면 없이 바로 받기 시작
+      const linkedOnly = Boolean(s?.linked);
       title = `${o.calendarLabel}에 구독할까요?`;
-      body =
-        pick === 'google'
+      body = linkedOnly
+        ? `${who ? `${who} ` : ''}${o.calendarLabel}와 이미 연동돼 있어요. 구독하면 동아리 일정이 내 캘린더에 들어가요.`
+        : pick === 'google'
           ? '구글 계정에서 캘린더 권한을 허용하면 동아리 일정이 내 구글 캘린더에 자동으로 들어가요. 바뀐 일정도 반영되고, 최대 10분 걸려요. 간편로그인 연결과는 별개예요.'
           : pick === 'kakao'
             ? '카카오 계정에서 톡캘린더 권한을 허용하면 동아리 일정이 내 톡캘린더에 자동으로 들어가요. 바뀐 일정도 반영되고, 최대 10분 걸려요. 간편로그인 연결과는 별개예요.'
@@ -309,7 +338,11 @@ export default function CalendarSubscribeButton() {
       footer = (
         <div className="flex flex-col gap-[12px]">
           {scopePicker}
-          <BrandButton option={o} onClick={() => startConsent(pick)} disabled={busy || loadingOf(pick) || nothingPicked}>
+          <BrandButton
+            option={o}
+            onClick={() => (linkedOnly ? startReceiving(pick) : startConsent(pick))}
+            disabled={busy || loadingOf(pick) || nothingPicked}
+          >
             {busy ? `${o.label}로 이동 중…` : nothingPicked ? '받을 일정을 골라 주세요' : `${o.calendarLabel} 구독하기`}
           </BrandButton>
         </div>
