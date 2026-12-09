@@ -18,11 +18,12 @@ const HonorCard = ({ data, rankType }) => {
       pad: 'px-3 py-4',
       info: 'text-[12px]',
     },
-    // 후원자가 몇 명 없을 때. 등수로 크기를 가르지 않고 모두 같은 크기로 세운다
+    // 후원자가 몇 명 없을 때. 등수로 크기를 가르지 않고 모두 같은 크기로 세운다.
+    // 폰은 그리드 한 칸(한 줄 세 칸)을 꽉 채우고 글자·여백을 줄인다 (PM 2026-12-09)
     equal: {
-      w: 'w-full max-w-[140px]',
-      pad: 'px-4 py-5',
-      info: 'text-[15px] leading-[26px]',
+      w: 'w-full sm:max-w-[140px]',
+      pad: 'px-2 py-3 sm:px-4 sm:py-5',
+      info: 'text-[13px] leading-[20px] sm:text-[15px] sm:leading-[26px]',
     },
   };
 
@@ -34,7 +35,7 @@ const HonorCard = ({ data, rankType }) => {
   const classOf = !isAnonymous && data.admissionYear ? `${String(data.admissionYear).slice(-2)}학번` : null;
 
   return (
-    <div className={`flex flex-col items-center rounded-[8px] border border-line text-center ${style.w} ${style.pad} ${style.info}`}>
+    <div className={`flex flex-col items-center break-keep rounded-[8px] border border-line text-center ${style.w} ${style.pad} ${style.info}`}>
       <p className="font-semibold text-ink">{displayName}</p>
       {!isAnonymous && (
         <>

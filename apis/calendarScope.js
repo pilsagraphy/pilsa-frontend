@@ -16,6 +16,20 @@ export const updateCalendarScopes = async (provider, { student, alumni, removeEv
   return response.data;
 };
 
+// 연동은 됐지만 받기 스위치가 둘 다 꺼진 상태('이 일정만 담기'로만 연동, PM 2026-12-09) — 구독 중이 아니다
+export const isReceiving = (status) => Boolean(status?.linked && (status.syncStudent || status.syncAlumni));
+
+// 1-1. 이 일정만 담기 (POST /api/user/mypage/calendar/{provider}/events/{eventId}) [USER] — naver · kakao (PM 2026-12-09)
+//      응답: { added, message } — 이미 들어가 있으면 added=false
+//      실패: 404 연동 안 함·일정 없음 · 409 네이버 연동 만료 · 502 캘린더 서버 오류
+//      연동 전이면 authorize 에 { student: false, alumni: false } 를 넘겨 받기 없이 연동한 뒤 부른다 (lib/singleEventAdd)
+export const addEventToCalendar = async (provider, eventId) => {
+  const response = await axiosInstance.post(
+    `/api/user/mypage/calendar/${provider}/events/${encodeURIComponent(eventId)}`
+  );
+  return response.data;
+};
+
 // ─────────────── 아이폰·맥 '내 전용 구독 주소' (PM 2026-11-30) ───────────────
 // 공개 주소(/api/event/calendar.ics)는 로그인 없이 가져가서 동문회 전용 일정이 못 들어간다.
 // 로그인한 회원은 회원마다 다른 주소로 구독한다 — 신분을 서버가 매번 다시 읽어 졸업해도 다시 구독할 필요가 없다.

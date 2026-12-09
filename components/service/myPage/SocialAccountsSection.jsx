@@ -12,6 +12,7 @@ import { confirmDialog } from '@/stores/useDialogStore';
 import useAuthStore from '@/stores/useAuthStore';
 import { canSeeAlumni } from '@/lib/audience';
 import CalendarScopeSwitches from '@/components/shared/calendars/CalendarScopeSwitches';
+import { isReceiving, updateCalendarScopes } from '@/apis/calendarScope';
 
 // 네이버·카카오 — 구글 상자(GoogleIntegrationSection)처럼 제공자마다 한 상자: 계정 연결 줄 + 캘린더 줄 (PM 2026-10-13 "네이버랑 네이버 캘린더 하나로").
 // 계정 연결은 간편로그인용. 네이버 캘린더는 '새 일정 넣기'만(추가 API 뿐), 톡캘린더는 구글처럼 등록·수정·삭제 반영.
@@ -109,10 +110,28 @@ export default function SocialAccountsSection({ socialOnly = false, onCreatePass
     }
   };
 
+  // '이 일정만 담기'로 받기 없이 연동만 해 둔 캘린더 — 재학생 스위치를 켜면 동의 화면 없이 받기만 켠다 (PM 2026-12-09)
+  const startReceiving = async (provider, setCal, label) => {
+    setBusy(provider === 'naver' ? 'ncal' : 'kcal');
+    try {
+      const result = await updateCalendarScopes(provider, { student: true, alumni: false });
+      setCal((prev) => ({ ...prev, syncStudent: result?.syncStudent ?? true, syncAlumni: result?.syncAlumni ?? false }));
+      toast.success(`${label}에 동아리 일정을 넣기 시작했어요`);
+    } catch (err) {
+      toast.error(getErrorMessage(err, '받기를 켜지 못했어요.'));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const toggleNaverCal = async (scopes) => {
     if (busy || !naverCal) return;
     if (!naverCal.linked) {
       await goTo(() => getNaverCalendarLinkUrl(ROUTES.MY_PAGE_SETTINGS, scopes), '네이버 캘린더 연동을 시작하지 못했어요', 'ncal');
+      return;
+    }
+    if (!scopes && !canChoose && !isReceiving(naverCal)) {
+      await startReceiving('naver', setNaverCal, '네이버 캘린더');
       return;
     }
     const go = await confirmDialog('네이버 캘린더 연동을 끌까요?\n넣어 둔 일정은 네이버 캘린더에 그대로 남아요.', { confirmText: '끄기', cancelText: '취소' });
@@ -133,6 +152,10 @@ export default function SocialAccountsSection({ socialOnly = false, onCreatePass
     if (busy || !kakaoCal) return;
     if (!kakaoCal.linked) {
       await goTo(() => getKakaoCalendarLinkUrl(ROUTES.MY_PAGE_SETTINGS, scopes), '톡캘린더 연동을 시작하지 못했어요', 'kcal');
+      return;
+    }
+    if (!scopes && !canChoose && !isReceiving(kakaoCal)) {
+      await startReceiving('kakao', setKakaoCal, '톡캘린더');
       return;
     }
     // 바깥 클릭·ESC 가 곧 '일정은 두기' 로 읽혀 취소할 길이 없었다 — 해제 여부를 먼저 묻는다 (감사 2026-10-13)
@@ -193,7 +216,7 @@ export default function SocialAccountsSection({ socialOnly = false, onCreatePass
           <div className="min-w-0">
             <p className="text-[14px] font-medium leading-[1.5] tracking-[-0.02em] text-ink">내 네이버 캘린더에 새 일정 넣기</p>
             <p className="mt-0.5 text-[12px] leading-[1.5] tracking-[-0.02em] text-ink-3 [word-break:keep-all]">
-              {naverCal?.linked
+              {isReceiving(naverCal)
                 ? `${naverCal.naverEmail ? `${naverCal.naverEmail} 캘린더에 ` : ''}새 일정을 넣어 드려요. 바뀐 일정은 직접 고쳐야 해요`
                 : naverCal?.configured === false
                   ? '준비 중이에요'
@@ -201,7 +224,7 @@ export default function SocialAccountsSection({ socialOnly = false, onCreatePass
             </p>
           </div>
           {!canChoose && (
-            <Switch on={!!naverCal?.linked} label="내 네이버 캘린더에 새 일정 넣기" disabled={busy != null || !naverCal || (!naverCal.linked && naverCal.configured === false)} onClick={() => toggleNaverCal()} />
+            <Switch on={isReceiving(naverCal)} label="내 네이버 캘린더에 새 일정 넣기" disabled={busy != null || !naverCal || (!naverCal.linked && naverCal.configured === false)} onClick={() => toggleNaverCal()} />
           )}
         </div>
         {canChoose && (
@@ -235,7 +258,7 @@ export default function SocialAccountsSection({ socialOnly = false, onCreatePass
             </p>
           </div>
           {!canChoose && (
-            <Switch on={!!kakaoCal?.linked} label="내 톡캘린더에 일정 자동 등록" disabled={busy != null || !kakaoCal || (!kakaoCal.linked && kakaoCal.configured === false)} onClick={() => toggleKakaoCal()} />
+            <Switch on={isReceiving(kakaoCal)} label="내 톡캘린더에 일정 자동 등록" disabled={busy != null || !kakaoCal || (!kakaoCal.linked && kakaoCal.configured === false)} onClick={() => toggleKakaoCal()} />
           )}
         </div>
         {canChoose && (

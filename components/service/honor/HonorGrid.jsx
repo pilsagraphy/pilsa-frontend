@@ -8,8 +8,9 @@ const HonorGrid = ({ items, rankType }) => {
     top: "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-x-4 gap-y-4 justify-items-center md:justify-items-start",
     normal:
       "grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-2 gap-y-4 justify-items-center md:justify-items-start",
-    // 몇 명 없을 때: 칸 수를 정하지 않고 늘어놓는다
-    equal: "flex flex-wrap justify-center gap-4 md:justify-start",
+    // 몇 명 없을 때: 칸 수를 정하지 않고 늘어놓는다.
+    // 폰은 한 줄 세 칸 — 140px 칸을 늘어놓으면 두 칸밖에 안 들어가 카드가 화면에 비해 너무 컸다 (PM 2026-12-09)
+    equal: "grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:justify-center sm:gap-4 md:justify-start",
   };
 
   return (

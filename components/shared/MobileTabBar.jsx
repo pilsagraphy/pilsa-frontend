@@ -10,7 +10,7 @@ import { ADMIN_DRIVE_URL, ROUTES } from '@/constants/routes';
 import { confirmDialog } from '@/stores/useDialogStore';
 
 // 폰 하단 탭 바 (PM 2026-10-11 "여타 앱처럼 메뉴바가 아래에") — 768px(tablet) 미만에서만 보인다.
-// 회원 영역(PM 지정): 홈 · 게시판 · 활동(일정/사진/방명록) · ABOUT(소개/연혁/명예의 전당/역대회장/건의사항) · 마이페이지(비로그인은 로그인).
+// 회원 영역(PM 지정): 홈 · 게시판 · 활동(일정/사진/방명록) · ABOUT(소개/연혁/명예의 전당/역대 임원진/건의사항) · 마이페이지(비로그인은 로그인).
 // 관리자 영역(/admin, PM 지정 순서): 홈(관리자 홈/메인 홈 선택창) · 회원 · 커뮤니티 · 운영 · 메뉴 — 사이드바 드로어는 열지 않는다(헤더 햄버거가 맡는다).
 // 묶음 탭은 누르면 바 바로 위에 선택창이 뜬다 — 같은 탭을 다시 누르거나 바깥을 누르면 닫히고, 이동하면 닫힌다.
 // 게시판 목록은 사이드바처럼 GET /api/user/boards(useBoardStore)로 그린다(하드코딩 금지).
@@ -22,7 +22,7 @@ const ABOUT_ITEMS = [
   { name: '동아리 소개', path: ROUTES.ABOUT_INTRO },
   { name: '연혁', path: ROUTES.ABOUT_HISTORY },
   { name: '명예의 전당', path: ROUTES.ABOUT_HONOR },
-  { name: '역대회장', path: ROUTES.ABOUT_LEADER },
+  { name: '역대 임원진', path: ROUTES.ABOUT_LEADER },
   { name: '건의사항', path: ROUTES.ABOUT_SUGGESTIONS }, // 맨 밑 (PM 2026-12-09)
 ];
 const ACTIVITY_ITEMS = [
