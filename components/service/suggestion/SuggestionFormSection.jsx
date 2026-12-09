@@ -65,7 +65,7 @@ function SelectField({ id, label, value, onChange, isMdUp, children }) {
 //  - PC: 제목 → [건의 대상 · 분류 · 툴바] 한 줄(2.5 : 2.5 : 5) → 첨부 → 본문 편집기
 //  - 폰: 제목 → [건의 대상 · 분류] 좌우 → 툴바 → 첨부 → 본문 편집기 (폭이 좁아 툴바만 아래로)
 //  - 본문은 게시판 글과 같은 편집기(서식 · 본문 이미지) + 첨부파일. 투표는 없다
-//  - 건의 대상(재학생/동문회): 기본값은 내 신분, 그 쪽 신분의 관리자가 맡는다. 목록 · 상세에는 표시하지 않는다
+//  - 건의 대상(재학생/동문회): 내 신분 쪽이 목록 맨 위 + 기본값 (PM 2026-12-10), 그 쪽 신분의 관리자가 맡는다. 목록 · 상세에는 표시하지 않는다
 //  - 등록하면 고치거나 지울 수 없다 (PM 2026-12-09) — 보내기 전에 한 번 확인한다
 //  - 첨부는 보낼 때 하나씩 올린 뒤(usage=attachment) id 로 붙인다. 본문 이미지는 넣는 즉시 올라간다
 export default function SuggestionFormSection() {
@@ -142,7 +142,11 @@ export default function SuggestionFormSection() {
     router.push(ROUTES.ABOUT_SUGGESTIONS);
   };
 
-  const audienceOptions = SUGGESTION_AUDIENCES.map((opt) => (
+  const myAudience = memberType === 'ALUMNI' ? 'ALUMNI' : 'STUDENT';
+  const audienceOptions = [
+    ...SUGGESTION_AUDIENCES.filter((opt) => opt.value === myAudience),
+    ...SUGGESTION_AUDIENCES.filter((opt) => opt.value !== myAudience),
+  ].map((opt) => (
     <option key={opt.value} value={opt.value}>
       {opt.label}
     </option>
@@ -158,9 +162,7 @@ export default function SuggestionFormSection() {
     )),
   ];
 
-  const toolbar = (
-    <BoardWriteToolbar editor={editor} files={files} onFilesChange={setFiles} allowAttachment />
-  );
+  const toolbar = <BoardWriteToolbar editor={editor} files={files} onFilesChange={setFiles} allowAttachment />;
   const richEditor = (
     <BoardRichEditor
       value={content}
