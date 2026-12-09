@@ -280,7 +280,7 @@ const Sidebar = () => {
       subMenus: [
         { name: '동아리 소개 관리', path: ROUTES.ADMIN_INTRO },
         { name: '연혁 관리', path: ROUTES.ADMIN_HISTORY },
-        { name: '조직도 편집 (역대 임원진)', path: ROUTES.ADMIN_ORGANIZATION },
+        { name: '조직도 편집', path: ROUTES.ADMIN_ORGANIZATION }, // 괄호 '(역대 임원진)' 뺌 (PM 2026-12-10)
         { name: '명예의 전당 관리', path: ROUTES.ADMIN_DONATIONS },
         { name: '활동 사진 관리', path: ROUTES.ADMIN_GALLERY },
         { name: '방명록 관리', path: ROUTES.ADMIN_GUESTBOOK },
