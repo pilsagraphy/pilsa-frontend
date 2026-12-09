@@ -7,7 +7,7 @@ import { orgPhotoSrc } from '@/apis/org';
 import AdminPageLink from '@/components/shared/AdminPageLink';
 import { ROUTES } from '@/constants/routes';
 
-// 역대 회장 — 명단은 서버(org_presidents · org_members)에서 온다. 메뉴 관리 > 조직도 편집에서 고친다 (PM 2026-10-10)
+// 역대 임원진(예전 이름 역대 회장, PM 2026-12-09) — 명단은 서버(org_presidents · org_members)에서 온다. 메뉴 관리 > 조직도 편집에서 고친다 (PM 2026-10-10)
 export default function Leader() {
   const { data, loading, error } = useOrganization();
   const presidents = data?.presidents ?? [];
@@ -17,12 +17,17 @@ export default function Leader() {
       {/* 타이틀 영역 */}
       <header className="flex flex-col gap-[8px] border-b-[1.5px] border-line pb-6 md:gap-[12px] md:pb-[40px]">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="font-['Pretendard',sans-serif] font-semibold text-[24px] leading-[1.5] tracking-[-0.48px] text-ink">역대 회장</h2>
+          <h2 className="font-['Pretendard',sans-serif] font-semibold text-[24px] leading-[1.5] tracking-[-0.48px] text-ink">역대 임원진</h2>
           <AdminPageLink href={ROUTES.ADMIN_ORGANIZATION} label="조직도 편집" />
         </div>
-        <p className="font-['Pretendard',sans-serif] font-normal text-[16px] leading-[1.6] tracking-[-0.32px] text-ink-3">
-          필사그래피를 이끌어 온 회장들
-        </p>
+        <div className="flex flex-col gap-[4px]">
+          <p className="font-['Pretendard',sans-serif] font-normal text-[16px] leading-[1.6] tracking-[-0.32px] text-ink-3">
+            필사그래피를 이끌어 온 회장과 임원진들
+          </p>
+          <p className="font-['Pretendard',sans-serif] font-normal text-[12px] leading-[1.5] tracking-[-0.24px] text-ink-4">
+            (기록에 누락, 오류가 있는 경우 연락 바랍니다)
+          </p>
+        </div>
       </header>
 
       {loading ? (

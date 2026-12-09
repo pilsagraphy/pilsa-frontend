@@ -218,7 +218,7 @@ const Sidebar = () => {
         { name: '연혁', path: ROUTES.ABOUT_HISTORY },
         { name: '브랜드CI', path: ROUTES.ABOUT_LOGO },
         { name: '명예의 전당', path: ROUTES.ABOUT_HONOR },
-        { name: '역대회장', path: ROUTES.ABOUT_LEADER },
+        { name: '역대 임원진', path: ROUTES.ABOUT_LEADER },
       ],
     },
   };
@@ -272,13 +272,13 @@ const Sidebar = () => {
         { name: '구글 드라이브', external: ADMIN_DRIVE_URL },
       ],
     },
-    // 메뉴 관리 — 사이트 메뉴(소개 · 연혁 · 역대 회장 · 명예의 전당 · 활동 사진 · 방명록)의 내용을 고치는 화면들 (PM 2026-10-11)
+    // 메뉴 관리 — 사이트 메뉴(소개 · 연혁 · 역대 임원진 · 명예의 전당 · 활동 사진 · 방명록)의 내용을 고치는 화면들 (PM 2026-10-11)
     menus: {
       label: '메뉴 관리',
       subMenus: [
         { name: '동아리 소개 관리', path: ROUTES.ADMIN_INTRO },
         { name: '연혁 관리', path: ROUTES.ADMIN_HISTORY },
-        { name: '조직도 편집 (역대 회장)', path: ROUTES.ADMIN_ORGANIZATION },
+        { name: '조직도 편집 (역대 임원진)', path: ROUTES.ADMIN_ORGANIZATION },
         { name: '명예의 전당 관리', path: ROUTES.ADMIN_DONATIONS },
         { name: '활동 사진 관리', path: ROUTES.ADMIN_GALLERY },
         { name: '방명록 관리', path: ROUTES.ADMIN_GUESTBOOK },
