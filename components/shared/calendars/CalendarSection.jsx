@@ -23,11 +23,8 @@ import { CALENDAR_COLUMN_MAX_W } from '@/components/shared/calendars/calendarLay
 import ScheduleActionMenu from '@/components/service/adminCalendar/ScheduleActionMenu';
 import useAuthStore from '@/stores/useAuthStore';
 import { ROUTES } from '@/constants/routes';
-import { Checkbox } from '@/components/ui/checkbox';
-import { isMySideSchedule, otherSideToggle } from '@/lib/audience';
-
-// '재학생 일정도 보기' 체크 기억 — 계정마다 따로 (같은 기기를 다른 회원이 쓸 수 있다)
-const showOtherKey = (userId) => `pilsa:calendarShowOther:${userId}`;
+import { AUDIENCE_LABEL, isMySideSchedule, otherSideToggle } from '@/lib/audience';
+import { readShowOther } from '@/lib/calendarPrefs';
 
 function isDateIncludedInSchedule(date, schedule) {
   return isWithinInterval(startOfDay(date), {
@@ -87,8 +84,8 @@ export default function CalendarSection({
   showSubscribe = true,
   // 제목을 누르면 갈 곳 (관리자 홈 → 일정 달력 관리). 없으면 그냥 글자
   titleHref = null,
-  // 내 쪽(재학생/동문회) 일정 + 전체 일정만 기본으로 보이고, 다른 쪽은 체크박스로 (PM 2026-11-29).
-  // 관리자 달력 관리 화면은 끈다 — 관리하는 화면이라 전부 보여야 한다
+  // 내 쪽(재학생/동문회) 일정 + 전체 일정은 진하게, 다른 쪽은 흐리게(달력 점 · 점선 카드) 같이 보인다 (PM 2026-12-09).
+  // 다른 쪽을 아예 숨기는 건 설정 > 화면. 관리자 달력 관리 화면은 끈다 — 관리하는 화면이라 전부 똑같이 보여야 한다
   audienceFilter = true,
 }) {
   const [currentMonth, setCurrentMonth] = React.useState(new Date());
@@ -107,32 +104,15 @@ export default function CalendarSection({
   const userId = useAuthStore((s) => s.user?.userId ?? null);
   const authKey = `${userId ?? ''}|${memberType ?? ''}|${adminLevel ?? 0}`;
 
-  // '재학생 일정도 보기'(동문회 회원) · '동문회 일정도 보기'(재학생 관리자). 일반 재학생·비로그인은 없다
+  // 다른 쪽 = 재학생 일정(동문회 회원) · 동문회 일정(재학생 관리자). 일반 재학생·비로그인은 없다
   const otherSide = audienceFilter ? otherSideToggle(memberType, adminLevel) : null;
-  const [showOther, setShowOther] = React.useState(false);
-  // 알림으로 다른 쪽 일정에 들어오면 이번만 펼쳐 보인다 (기억하지 않는다)
+  // 흐리게 같이 보일지 — 기본 켬, 설정 > 화면에서 끈다 (lib/calendarPrefs)
+  const [showOther, setShowOther] = React.useState(true);
+  // 설정에서 껐어도 알림으로 다른 쪽 일정에 들어오면 이번만 보인다 (기억하지 않는다)
   const [revealOther, setRevealOther] = React.useState(false);
   React.useEffect(() => {
-    if (!userId) {
-      setShowOther(false);
-      return;
-    }
-    try {
-      setShowOther(window.localStorage.getItem(showOtherKey(userId)) === '1');
-    } catch {
-      setShowOther(false);
-    }
+    setShowOther(readShowOther(userId));
   }, [userId]);
-  const handleShowOtherChange = (next) => {
-    const value = next === true;
-    setShowOther(value);
-    if (!value) setRevealOther(false);
-    try {
-      if (userId) window.localStorage.setItem(showOtherKey(userId), value ? '1' : '0');
-    } catch {
-      /* 저장 못 해도 이번 화면에서는 그대로 쓴다 */
-    }
-  };
 
   // 조회 단위는 'yyyy-MM'이므로 이걸 기준으로 삼는다.
   // currentMonth(Date)를 그대로 쓰면 같은 달 안에서 날짜만 바뀌어도 재조회가 돌아,
@@ -199,15 +179,25 @@ export default function CalendarSection({
   const data = apiResponse;
 
   // ?? [] 를 그대로 두면 렌더마다 새 배열이 되어 아래 useEffect가 매번 다시 돈다.
-  // 다른 쪽 일정은 체크박스를 켰을 때만 — 달력 막대 · 오늘 일정 · 월별 일정이 전부 이 목록을 쓴다
+  // 달력 막대 · 오늘 일정 · 월별 일정이 전부 이 목록을 쓴다. 다른 쪽 일정은 설정에서 끄지 않았으면 같이 들어온다
   const includeOther = showOther || revealOther;
   const schedules = React.useMemo(() => {
     const all = data?.data ?? [];
     if (!audienceFilter) return all;
     return all.filter((schedule) => includeOther || isMySideSchedule(schedule.audience, memberType));
   }, [data, audienceFilter, includeOther, memberType]);
-  // 대상 꼬리표 — 관리자이거나 양쪽 일정을 섞어 볼 때만 (한쪽만 볼 때는 다 같은 쪽이라 군더더기)
-  const showAudience = adminLevel >= 1 || (Boolean(otherSide) && includeOther);
+  // 다른 쪽 일정 — 달력에는 막대 대신 날짜 밑 점, 목록에는 점선 카드 + 꼬리표로 흐리게 그린다 (PM 2026-12-09).
+  // 회색 막대(내 쪽 일정)와 색이 아니라 모양으로 갈라서, 켜 둬도 내 일정이 먼저 보인다
+  const isFaintSchedule = React.useCallback(
+    (schedule) => Boolean(otherSide) && !isMySideSchedule(schedule.audience, memberType),
+    [otherSide, memberType]
+  );
+  const mainSchedules = React.useMemo(
+    () => schedules.filter((schedule) => !isFaintSchedule(schedule)),
+    [schedules, isFaintSchedule]
+  );
+  // 대상 꼬리표 — 관리자는 모든 카드에. 그 밖에는 흐린(다른 쪽) 카드에만 붙는다 (MonthlyScheduleItem)
+  const showAudience = adminLevel >= 1;
 
   React.useEffect(() => {
     // 불러오는 중에는 목록이 잠깐 비므로 선택을 건드리지 않는다.
@@ -219,21 +209,29 @@ export default function CalendarSection({
     }
 
     // 목록에 없는 일정이 선택돼 있을 때만(처음 · 달을 옮겼을 때) 오늘 기준 다음 일정으로 맞춘다.
+    // 처음 펼치는 일정은 내 쪽 일정에서만 고른다 — 흐린 일정이 진한 테두리로 먼저 뜨면 주객이 바뀐다
     setSelectedScheduleId((prev) => {
       const exists = schedules.some((schedule) => schedule.scheduleId === prev);
-      return exists ? prev : pickDefaultScheduleId(schedules);
+      if (exists) return prev;
+      return mainSchedules.length ? pickDefaultScheduleId(mainSchedules) : null;
     });
-  }, [schedules, isLoading]);
+  }, [schedules, mainSchedules, isLoading]);
 
   // 고른 일정은 달력에서 진한 막대로, 나머지는 연한 막대로 표시하고 아래에 상세를 펼친다.
   const selectedSchedule =
     schedules.find((schedule) => schedule.scheduleId === selectedScheduleId) ?? null;
 
+  // 날짜를 누르거나 '오늘'일 때 펼칠 일정 — 내 쪽 일정을 먼저, 그날 다른 쪽 일정뿐이면 그걸
+  const findScheduleOn = (date) =>
+    mainSchedules.find((schedule) => isDateIncludedInSchedule(date, schedule)) ??
+    schedules.find((schedule) => isDateIncludedInSchedule(date, schedule));
+
   // 그 날 칸에 어떤 막대가 그려지는지 판정한다. 일정이 없으면 null.
+  // 고른 일정은 다른 쪽 일정이어도 진한 테두리 막대, 나머지 막대는 내 쪽 일정만 (다른 쪽은 점 — scheduleFaint)
   const layerOfDate = (date) => {
     if (selectedSchedule && isDateIncludedInSchedule(date, selectedSchedule)) return LAYER_ACTIVE;
 
-    const inOther = schedules.some(
+    const inOther = mainSchedules.some(
       (schedule) =>
         schedule.scheduleId !== selectedScheduleId && isDateIncludedInSchedule(date, schedule)
     );
@@ -247,6 +245,14 @@ export default function CalendarSection({
   const scheduleModifiers = {
     scheduleDay: (date) => layerOfDate(date) === LAYER_OTHER,
     scheduleActive: (date) => layerOfDate(date) === LAYER_ACTIVE,
+    // 다른 쪽 일정이 있는 날 — 날짜 밑 작은 점 (고른 일정이면 막대가 대신한다)
+    scheduleFaint: (date) =>
+      schedules.some(
+        (schedule) =>
+          isFaintSchedule(schedule) &&
+          schedule.scheduleId !== selectedScheduleId &&
+          isDateIncludedInSchedule(date, schedule)
+      ),
     scheduleStart: (date) => {
       const layer = layerOfDate(date);
       if (!layer) return false;
@@ -310,7 +316,7 @@ export default function CalendarSection({
   const handleToday = (today) => {
     onUserSelect?.(today);
     setSelectedDate(today);
-    const found = schedules.find((schedule) => isDateIncludedInSchedule(today, schedule));
+    const found = findScheduleOn(today);
     setSelectedScheduleId(found ? found.scheduleId : null);
   };
 
@@ -334,7 +340,7 @@ export default function CalendarSection({
 
     // 2. 선택한 날짜에 포함된 일정이 있으면 해당 리스트 아이템 강조, 없으면 강조 해제
     //    (해제하면 아래 일정 상세도 함께 닫힌다)
-    const found = schedules.find((schedule) => isDateIncludedInSchedule(nextDate, schedule));
+    const found = findScheduleOn(nextDate);
 
     setSelectedScheduleId(found ? found.scheduleId : null);
   };
@@ -377,20 +383,6 @@ export default function CalendarSection({
     </span>
   );
 
-  // '재학생 일정도 보기' 체크 — 넓은 화면은 제목 줄, 폰은 그 아래 줄 (같은 상태를 두 자리에서 그린다)
-  const otherSideCheckbox = otherSide ? (
-    <label className="flex shrink-0 cursor-pointer items-center gap-[6px]">
-      <Checkbox
-        checked={showOther}
-        onCheckedChange={handleShowOtherChange}
-        className="size-[18px] rounded-[2px] border-line data-[state=checked]:border-ink data-[state=checked]:bg-inverse"
-      />
-      <span className="whitespace-nowrap text-[13px] leading-[1.6] tracking-[-0.26px] text-ink-2 sm:text-[14px]">
-        {otherSide.label}
-      </span>
-    </label>
-  ) : null;
-
   return (
     <section
       className={`mx-auto flex w-full flex-col gap-6 sm:gap-8 lg:gap-[40px] ${CALENDAR_COLUMN_MAX_W}`}
@@ -408,15 +400,9 @@ export default function CalendarSection({
             일정 달력
           </h2>
         )}
-        {(otherSide || showSubscribe) && (
-          <div className="flex min-w-0 items-center gap-[16px]">
-            {/* 넓은 화면은 제목 줄에 — 폰은 제목이 두 줄로 밀려서 아래 줄로 내린다 */}
-            {otherSide && <div className="hidden sm:flex">{otherSideCheckbox}</div>}
-            {showSubscribe && <CalendarSubscribeButton />}
-          </div>
-        )}
+        {/* 다른 쪽 일정 전환 버튼은 두지 않는다 — 흐리게 늘 같이 보이고, 숨기기는 설정 > 화면 (PM 2026-12-09) */}
+        {showSubscribe && <CalendarSubscribeButton />}
       </div>
-      {otherSide && <div className="-mt-3 flex justify-end sm:hidden">{otherSideCheckbox}</div>}
 
       {/* 달력 왼쪽 · 월별 일정 오른쪽.
           사이드바가 tablet(768px)부터 240px를 가져가므로 본문 폭은 늘 뷰포트보다 240px 좁다.
@@ -458,22 +444,37 @@ export default function CalendarSection({
                 }
                 return (
                   <ul className="flex flex-col gap-[6px]">
-                    {todaySchedules.map((schedule) => (
-                      <li key={schedule.scheduleId}>
-                        <button
-                          type="button"
-                          onClick={() => handleSelectSchedule(schedule)}
-                          className="flex w-full items-center justify-between gap-3 rounded-[8px] border border-ink bg-surface px-[14px] py-[10px] text-left transition-colors hover:bg-surface-2"
-                        >
-                          <span className="min-w-0 truncate text-[14px] leading-[1.6] tracking-[-0.28px] text-ink">
-                            {schedule.title}
-                          </span>
-                          <span className="shrink-0 text-[12px] tracking-[-0.24px] text-ink-3">
-                            {schedule.startTime ? `${schedule.startTime}${schedule.endTime ? ` ~ ${schedule.endTime}` : ''}` : '종일'}
-                          </span>
-                        </button>
-                      </li>
-                    ))}
+                    {todaySchedules.map((schedule) => {
+                      // 다른 쪽 일정은 점선 테두리 · 흐린 글씨 · 꼬리표 (월별 일정 카드와 같은 규칙)
+                      const faint = isFaintSchedule(schedule);
+                      return (
+                        <li key={schedule.scheduleId}>
+                          <button
+                            type="button"
+                            onClick={() => handleSelectSchedule(schedule)}
+                            className={`flex w-full items-center justify-between gap-3 rounded-[8px] border bg-surface px-[14px] py-[10px] text-left transition-colors hover:bg-surface-2 ${
+                              faint ? 'border-dashed border-line-strong' : 'border-ink'
+                            }`}
+                          >
+                            <span
+                              className={`min-w-0 truncate text-[14px] leading-[1.6] tracking-[-0.28px] ${
+                                faint ? 'text-ink-3' : 'text-ink'
+                              }`}
+                            >
+                              {schedule.title}
+                            </span>
+                            <span className="flex shrink-0 items-center gap-[6px] text-[12px] tracking-[-0.24px] text-ink-3">
+                              {faint && (
+                                <span className="rounded-[3px] border border-line px-[5px] text-[11px] leading-[16px] text-ink-3">
+                                  {AUDIENCE_LABEL[schedule.audience] ?? AUDIENCE_LABEL.STUDENT}
+                                </span>
+                              )}
+                              {schedule.startTime ? `${schedule.startTime}${schedule.endTime ? ` ~ ${schedule.endTime}` : ''}` : '종일'}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
                   </ul>
                 );
               })()}
@@ -511,6 +512,7 @@ export default function CalendarSection({
             scrollable={scrollableScheduleList}
             visibleCount={scheduleListVisibleCount}
             showAudience={showAudience}
+            isFaint={isFaintSchedule}
           />
         </div>
       </div>
@@ -521,7 +523,10 @@ export default function CalendarSection({
       {renderDetail ? (
         renderDetail(selectedSchedule)
       ) : (
-        <ScheduleDetail schedule={selectedSchedule} showAudience={showAudience} />
+        <ScheduleDetail
+          schedule={selectedSchedule}
+          showAudience={showAudience || Boolean(selectedSchedule && isFaintSchedule(selectedSchedule))}
+        />
       )}
       <AddSingleEventDialog
         schedule={addTarget}

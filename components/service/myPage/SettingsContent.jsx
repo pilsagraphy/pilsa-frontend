@@ -15,6 +15,9 @@ import { getErrorMessage } from '@/apis/auth';
 import { updateMyProfile } from '@/apis/mypage';
 import useThemeStore, { THEMES } from '@/stores/useThemeStore';
 import { isSidebarSwipeEnabled, setSidebarSwipeEnabled } from '@/lib/sidebarSwipe';
+import useAuthStore from '@/stores/useAuthStore';
+import { otherSideToggle } from '@/lib/audience';
+import { readShowOther, writeShowOther } from '@/lib/calendarPrefs';
 
 // 설정 본문 — 내 정보 / 화면 / 알림 / 간편로그인·캘린더 연동 / 계정. 폰·PC 모두 페이지(/mypage/settings)가 그린다 (PM 2026-10-12).
 // 알림·연동은 접었다 펼 수 있다 — 스위치가 많아 펼쳐 두면 설정 전체가 길어진다.
@@ -87,6 +90,46 @@ function SidebarSwipeRow() {
         role="switch"
         aria-checked={on}
         aria-label={`쓸어서 메뉴 열기 ${on ? '켜짐' : '꺼짐'}`}
+        onClick={toggle}
+        className={`relative h-[26px] w-[46px] shrink-0 rounded-full transition-colors duration-200 ${on ? 'bg-inverse' : 'bg-line'}`}
+      >
+        <span
+          className={`absolute left-[3px] top-[3px] size-5 rounded-full shadow transition-transform duration-200 ${
+            on ? 'translate-x-[20px] bg-inverse-fg' : 'translate-x-0 bg-white'
+          }`}
+        />
+      </button>
+    </div>
+  );
+}
+
+// 메인 달력에 다른 쪽 일정(동문회 회원 → 재학생, 재학생 관리자 → 동문회)을 흐리게 같이 볼지 — 기본 켬, 계정마다 이 기기에 저장.
+// 메인 화면의 전환 버튼을 없애고 여기로 옮겼다 (PM 2026-12-09). 다른 쪽이 없는 회원(일반 재학생)에게는 안 보인다
+function CalendarOtherSideRow() {
+  const memberType = useAuthStore((s) => s.memberType);
+  const adminLevel = useAuthStore((s) => s.adminLevel);
+  const userId = useAuthStore((s) => s.user?.userId ?? null);
+  const otherSide = otherSideToggle(memberType, adminLevel);
+  const [on, setOn] = useState(null); // null = 아직 모름(서버 렌더)
+  useEffect(() => {
+    setOn(readShowOther(userId));
+  }, [userId]);
+  if (!otherSide || on === null) return null;
+  const toggle = () => {
+    writeShowOther(userId, !on);
+    setOn(!on);
+  };
+  return (
+    <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
+      <div className="min-w-0">
+        <p className="text-[13px] tracking-[-0.02em] text-ink-3">{otherSide.label}</p>
+        <p className="mt-0.5 text-[12px] tracking-[-0.02em] text-ink-4">내 일정보다 흐리게 표시돼요</p>
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={`${otherSide.label} ${on ? '켜짐' : '꺼짐'}`}
         onClick={toggle}
         className={`relative h-[26px] w-[46px] shrink-0 rounded-full transition-colors duration-200 ${on ? 'bg-inverse' : 'bg-line'}`}
       >
@@ -220,6 +263,7 @@ export default function SettingsContent({ myInfo, onNestedOpenChange, onProfileS
             <ThemeSegment />
           </div>
           <SidebarSwipeRow />
+          <CalendarOtherSideRow />
         </div>
       </section>
 
