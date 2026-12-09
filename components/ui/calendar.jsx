@@ -14,6 +14,7 @@ const SCHEDULE_MODIFIER_CLASS_NAMES = {
   scheduleActive: 'pilsa-schedule-active',
   scheduleStart: 'pilsa-schedule-start',
   scheduleEnd: 'pilsa-schedule-end',
+  scheduleFaint: 'pilsa-schedule-faint',
 };
 
 export function Calendar({
@@ -152,6 +153,28 @@ export function Calendar({
           background-color: transparent !important;
         }
 
+        /* 다른 쪽 일정(동문회 회원에게 재학생 일정 등): 막대 대신 날짜 숫자 밑 작은 점 (PM 2026-12-09).
+           회색 막대(내 쪽 일정)와 색이 아니라 모양으로 갈라서 흐리게 보인다. 막대가 있는 날에도 막대 위에 같이 찍힌다 */
+        td.pilsa-schedule-faint > button {
+          position: relative;
+          z-index: 1;
+        }
+        td.pilsa-schedule-faint > button::after {
+          content: '';
+          position: absolute;
+          left: 50%;
+          bottom: 3px;
+          width: 4px;
+          height: 4px;
+          margin-left: -2px;
+          border-radius: 9999px;
+          background-color: rgb(var(--c-ink-3));
+          pointer-events: none;
+        }
+        td[data-today].pilsa-schedule-faint > button::after {
+          background-color: rgb(var(--c-inverse-fg));
+        }
+
         /* 선택한 날짜 표시.
            하루짜리 일정 막대와 같은 크기 · 모양으로 그린다 — 칸 전체 폭, 위아래 4px 안쪽, 완전 둥근 모서리.
            버튼(48px 정사각)에 테두리를 주면 막대(높이 40px)보다 높아져 위아래가 튄다. */
@@ -161,6 +184,10 @@ export function Calendar({
         /* 일정 막대 위에 선택 테두리(흰 알약)가 겹치면 지저분하다 — 막대가 있는 날은 테두리를 그리지 않는다 (PM, 2026-09-21) */
         td[data-selected].pilsa-schedule-day::after,
         td[data-selected].pilsa-schedule-active::after {
+          display: none;
+        }
+        /* 오늘을 고르면 오늘의 채운 알약만 남긴다 — 옅은 선택 테두리가 그 위(z-index 2)에 겹쳐 가장자리가 흐려 보였다 (PM 2026-12-09) */
+        td[data-selected][data-today]::after {
           display: none;
         }
         td[data-selected]::after {
