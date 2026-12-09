@@ -25,6 +25,7 @@ import useAuthStore from '@/stores/useAuthStore';
 import { ROUTES } from '@/constants/routes';
 import { AUDIENCE_LABEL, isMySideSchedule, otherSideToggle } from '@/lib/audience';
 import { readShowOther } from '@/lib/calendarPrefs';
+import { handleSingleAddReturn, readSingleAddReturn } from '@/lib/singleEventAdd';
 
 function isDateIncludedInSchedule(date, schedule) {
   return isWithinInterval(startOfDay(date), {
@@ -112,6 +113,17 @@ export default function CalendarSection({
   const [revealOther, setRevealOther] = React.useState(false);
   React.useEffect(() => {
     setShowOther(readShowOther(userId));
+  }, [userId]);
+
+  // '이 일정만 담기'(네이버·카카오)로 연동하고 돌아왔으면 그 일정을 넣는다 (PM 2026-12-09).
+  // 쿼리는 처음 그릴 때 읽어 지우고, 넣기는 로그인이 복원된 뒤(userId) 한 번만 한다
+  const singleAddRef = React.useRef(undefined);
+  React.useEffect(() => {
+    if (singleAddRef.current === undefined) singleAddRef.current = readSingleAddReturn();
+    if (!singleAddRef.current || !userId) return;
+    const pending = singleAddRef.current;
+    singleAddRef.current = null;
+    handleSingleAddReturn(pending);
   }, [userId]);
 
   // 조회 단위는 'yyyy-MM'이므로 이걸 기준으로 삼는다.
