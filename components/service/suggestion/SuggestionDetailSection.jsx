@@ -8,7 +8,6 @@ import { toast } from '@/lib/toast';
 import { getErrorMessage } from '@/apis/auth';
 import { getSuggestion, getSuggestionAttachment } from '@/apis/suggestion';
 import AppLoading from '@/components/common/AppLoading';
-import AdminPageLink from '@/components/shared/AdminPageLink';
 import BoardAttachments from '@/components/shared/board/boardDetail/BoardAttachments';
 import BoardContent from '@/components/shared/board/boardDetail/BoardContent';
 import BoardHead from '@/components/shared/board/boardDetail/BoardHead';
@@ -22,7 +21,8 @@ import SuggestionInfo, { SuggestionMeta } from './SuggestionInfo';
 //  - 머리: BoardHead 그대로 (폰은 제목 밑 '목록으로 돌아가기', PC 는 오른쪽 검은 '목록' 버튼, 그 사이 폭은 버튼줄의 '목록')
 //  - 글 정보: BoardInfo 와 같은 구분선 · 높이 — 제목줄엔 분류 태그, 아랫줄엔 등록일 · 진행 상태 (재학생/동문회는 안 보인다)
 //  - 첨부파일(BoardAttachments) → 본문(BoardContent, 마크다운 · 본문 이미지) — 게시판과 같은 순서
-//  - 버튼줄: 공유 · (맡는 관리자) 관리 페이지 · (작성자) 답변 알림 끄기. 건의는 등록 뒤 수정·삭제가 없다 (PM 2026-12-09)
+//  - 버튼줄: 공유 · (작성자) 답변 알림 끄기. 건의는 등록 뒤 수정·삭제가 없다 (PM 2026-12-09)
+//    관리자여도 '건의사항 관리' 버튼은 두지 않는다 — 관리자 메뉴에 이미 있다 (PM 2026-12-10)
 //  - 공유 링크는 작성자 본인과 그 건의를 맡는 관리자만 열린다
 export default function SuggestionDetailSection({ suggestionId }) {
   const router = useRouter();
@@ -104,7 +104,6 @@ export default function SuggestionDetailSection({ suggestionId }) {
                   >
                     목록
                   </button>
-                  {data.canManage && <AdminPageLink href={ROUTES.ADMIN_SUGGESTION(data.suggestionId)} label="건의사항 관리" />}
                 </div>
 
                 {/* 이 건의의 답변 알림 끄기 — 작성자에게만 (게시글의 종과 같은 자리) */}
