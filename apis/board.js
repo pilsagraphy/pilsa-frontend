@@ -29,9 +29,10 @@ export const getBoardCategories = async (boardId) => {
 //    쿼리: page, size, categoryId, keyword, sort(created|viewCount)
 //    응답: { totalPages, totalCount, posts: [{ postId, title, authorName, likeCount,
 //           viewCount, commentCount, categoryName, isPinned, isAnonymous,
-//           hasAttachment, created }] }
+//           hasAttachment, hasImage, created }] }
 //    익명글 authorName 은 서버가 '익명'으로 마스킹한다
 //    hasAttachment(클립 아이콘)는 첨부 목록 파일만 기준 — 본문 인라인 이미지는 제외
+//    hasImage(이미지 아이콘)는 본문에 넣은 이미지가 살아 있을 때만 true (PM 2026-12-09)
 export const getBoardPosts = async (boardId, params = {}) => {
   const response = await axiosInstance.get(`/api/user/boards/${boardId}/posts`, { params });
   return response.data;

@@ -28,6 +28,8 @@ export default function MonthlyScheduleList({
   scrollable = true,
   visibleCount = null,
   showAudience = false,
+  // 흐리게 그릴 일정인지 (다른 쪽 일정 — 점선 카드 + 꼬리표). 없으면 전부 보통 카드
+  isFaint,
 }) {
   if (isLoading) {
     return (
@@ -85,6 +87,7 @@ export default function MonthlyScheduleList({
             onClick={onSelect}
             renderAction={renderAction}
             showAudience={showAudience}
+            faint={Boolean(isFaint?.(schedule))}
           />
         ))}
       </div>
