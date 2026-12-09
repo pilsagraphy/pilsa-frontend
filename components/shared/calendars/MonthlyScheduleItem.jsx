@@ -30,15 +30,20 @@ function formatDateRange(startDate, endDate) {
 
 // renderAction: 오른쪽 끝에 놓을 조작 버튼을 그리는 함수. (관리자 화면의 ⋮ 메뉴)
 // 넘기지 않으면 일반 회원 화면처럼 장식용 + 아이콘이 그려진다.
-// showAudience: 날짜 앞에 대상(재학생/동문회/전체) 꼬리표 — 관리자 화면 · 다른 쪽 일정을 섞어 볼 때 (PM 2026-11-29)
+// showAudience: 날짜 앞에 대상(재학생/동문회/전체) 꼬리표 — 관리자 화면 (PM 2026-11-29)
+// faint: 다른 쪽 일정(동문회 회원에게 재학생 일정 등) — 흰 바탕 점선 테두리 · 흐린 제목 · 꼬리표 (PM 2026-12-09).
+//        고르면 보통 카드와 똑같이 진하게 바뀐다
 export default function MonthlyScheduleItem({
   schedule,
   isSelected = false,
   onClick,
   renderAction,
   showAudience = false,
+  faint = false,
 }) {
   const action = renderAction?.(schedule, isSelected);
+  const faded = faint && !isSelected;
+  const withAudience = showAudience || faint;
 
   return (
     <div className="relative shrink-0">
@@ -48,24 +53,32 @@ export default function MonthlyScheduleItem({
         aria-expanded={isSelected}
         className={[
           'flex h-[62px] w-full items-center justify-between gap-4 rounded-[5px] px-[16px] text-left transition md:h-[89px] md:px-[20px]',
-          isSelected ? 'bg-inverse-2' : 'bg-surface-2 hover:bg-surface-3',
+          isSelected
+            ? 'bg-inverse-2'
+            : faded
+              ? 'border border-dashed border-line-strong bg-surface hover:bg-surface-2'
+              : 'bg-surface-2 hover:bg-surface-3',
         ].join(' ')}
       >
         <span className="flex min-w-0 flex-col gap-[2px]">
           <span
             className={[
               'truncate text-[14px] leading-[1.6] tracking-[-0.28px]',
-              isSelected ? 'text-inverse-fg' : 'text-ink',
+              isSelected ? 'text-inverse-fg' : faded ? 'text-ink-3' : 'text-ink',
             ].join(' ')}
           >
             {schedule.title}
           </span>
           <span className="flex min-w-0 items-center gap-[6px] text-[12px] leading-[1.6] tracking-[-0.24px] text-ink-3">
-            {showAudience && (
+            {withAudience && (
               <span
                 className={[
                   'shrink-0 rounded-[3px] border px-[5px] text-[11px] leading-[16px]',
-                  isSelected ? 'border-inverse-fg/40 text-inverse-fg/80' : 'border-line-strong text-ink-2',
+                  isSelected
+                    ? 'border-inverse-fg/40 text-inverse-fg/80'
+                    : faded
+                      ? 'border-line text-ink-3'
+                      : 'border-line-strong text-ink-2',
                 ].join(' ')}
               >
                 {AUDIENCE_LABEL[schedule.audience] ?? AUDIENCE_LABEL.STUDENT}
@@ -84,7 +97,7 @@ export default function MonthlyScheduleItem({
           <Plus
             aria-hidden="true"
             strokeWidth={1.4}
-            className={['size-6 shrink-0', isSelected ? 'text-inverse-fg' : 'text-ink-3'].join(' ')}
+            className={['size-6 shrink-0', isSelected ? 'text-inverse-fg' : faded ? 'text-ink-4' : 'text-ink-3'].join(' ')}
           />
         )}
       </button>
