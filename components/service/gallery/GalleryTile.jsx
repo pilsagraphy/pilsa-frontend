@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
+import { Maximize2 } from 'lucide-react';
 
 import { openLightbox } from '@/stores/useLightboxStore';
 
@@ -129,8 +130,29 @@ const GalleryTile = ({ photo, activeSrc = null, onActivate, gallery = [], index 
               {photo.title}
             </p>
           )}
+          {/* 크게 보기 버튼 — 탭으로 설명을 켠 상태에서만, 오른쪽 아래 (PM 2026-12-09 "꾹 누르지 않아도 크게 보기").
+              오른쪽 위는 [내가 올린 사진 관리]의 ✎ · × 자리라 피했다. 덮개는 pointer-events-none 이라 버튼만 다시 받고,
+              pointerdown 을 막아 꾹 누르기 타이머가 같이 돌지 않게 한다 */}
+          {isActive && (
+            <button
+              type="button"
+              aria-label="크게 보기"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => {
+                event.stopPropagation();
+                openLarge();
+              }}
+              className="pointer-events-auto absolute bottom-[2px] right-[2px] grid size-[32px] place-items-center rounded-full text-white active:bg-white/20 md:bottom-[12px] md:right-[12px]"
+            >
+              <Maximize2 size={16} strokeWidth={2} />
+            </button>
+          )}
           {photo.hashtags?.length > 0 && (
-            <p className="font-['Pretendard:Regular',sans-serif] text-[10px] md:text-[12px] text-white leading-[1.5] tracking-[-0.24px] not-italic">
+            <p
+              className={`font-['Pretendard:Regular',sans-serif] text-[10px] md:text-[12px] text-white leading-[1.5] tracking-[-0.24px] not-italic ${
+                isActive ? 'pr-[24px] md:pr-[28px]' : ''
+              }`}
+            >
               {photo.hashtags.join(' ')}
             </p>
           )}
