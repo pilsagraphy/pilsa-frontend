@@ -8,6 +8,7 @@ import rehypeRaw from 'rehype-raw';
 import rehypeSanitize from 'rehype-sanitize';
 
 import { highlightClass, markdownSanitizeSchema, pickColorStyle } from '@/lib/markdown';
+import { fillFoundingYears } from '@/lib/foundingYears';
 import AuthedImage from './AuthedImage';
 
 // 게시글 본문(마크다운) 렌더러. 상세 화면과 글쓰기 미리보기가 함께 쓴다.
@@ -16,6 +17,7 @@ import AuthedImage from './AuthedImage';
 // - remarkBreaks: 엔터 한 번을 줄바꿈으로 — 마크다운 원칙(빈 줄이어야 문단)은 글 쓰는 회원에겐 낯설다 (PM, 2026-09-21)
 // - rehypeRaw: 본문에 섞인 raw HTML(<img width=... />) 처리
 // - rehypeSanitize: 그 raw HTML 로 스크립트가 들어오지 못하게 걸러낸다 (반드시 raw 다음에)
+// - fillFoundingYears: 본문의 {{창립연차}} 를 올해 연차 숫자로 바꿔 그린다 — 저장된 본문은 그대로 (PM 2026-12-09)
 //
 // 이 프로젝트에는 typography 플러그인이 없어 요소별 스타일을 직접 지정한다.
 const components = {
@@ -112,7 +114,7 @@ export default function BoardMarkdown({ content = '' }) {
         rehypePlugins={[rehypeRaw, [rehypeSanitize, markdownSanitizeSchema]]}
         components={components}
       >
-        {content}
+        {fillFoundingYears(content)}
       </ReactMarkdown>
     </div>
   );
