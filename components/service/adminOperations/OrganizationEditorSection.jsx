@@ -20,7 +20,7 @@ import { toast } from '@/lib/toast';
 
 // 메뉴 관리 > 조직도 편집 (PM 2026-10-10)
 // 기수(역대 회장) 를 고르고 → 그 기수의 학기를 고르고 → 회장단 · 팀 · 자문 명단을 고쳐 저장한다.
-// 소개 페이지 조직도는 가장 최근 기수의 가장 최근 학기를, 역대 회장 페이지는 기수 전부를 그린다.
+// 소개 페이지 조직도는 가장 최근 기수의 가장 최근 학기를, 역대 임원진 페이지는 기수 전부를 그린다.
 // 이름 여러 명은 쉼표로 적는다 ("김서현, 김성은"). 순서는 적은 차례 그대로 화면에 나온다.
 
 const NEW = 'new';
@@ -78,7 +78,7 @@ export default function OrganizationEditorSection() {
       <h1 className={listTitleClass}>조직도 편집</h1>
       <p className="mb-5 text-[13px] leading-[1.6] text-ink-3">
         소개 페이지의 조직도는 <b className="font-medium text-ink-2">가장 최근 기수의 가장 최근 학기</b>
-        {data?.currentTerm ? ` (지금은 ${data.currentTerm})` : ''}를, 역대 회장 페이지는 기수 전부를 보여 줍니다. 이름이 여러 명이면 쉼표로
+        {data?.currentTerm ? ` (지금은 ${data.currentTerm})` : ''}를, 역대 임원진 페이지는 기수 전부를 보여 줍니다. 이름이 여러 명이면 쉼표로
         적고, 적은 순서대로 화면에 나옵니다.
       </p>
 
