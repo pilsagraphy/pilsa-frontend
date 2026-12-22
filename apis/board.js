@@ -16,8 +16,9 @@ export const getBoards = async () => {
 };
 
 // 2. 게시판 카테고리 목록 (GET /api/user/boards/{boardId}/categories) [MEMBER]
-//    응답: [{ categoryId, name }]
+//    응답: [{ categoryId, name, code, notifiable }]
 //    '중요'(code=PINNED) 카테고리는 관리자에게만 노출된다
+//    notifiable=true 면 관리자가 그 카테고리로 글을 올릴 때 알림을 고를 수 있다 — '중요'는 늘, 그 밖에는 '회보' 같은 알림 카테고리
 export const getBoardCategories = async (boardId) => {
   const response = await axiosInstance.get(`/api/user/boards/${boardId}/categories`);
   return response.data;

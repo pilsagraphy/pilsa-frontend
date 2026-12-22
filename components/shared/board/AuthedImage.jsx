@@ -31,6 +31,16 @@ function loadFileUrl(cacheKey, fetchBlob) {
   return blobUrlCache.get(cacheKey);
 }
 
+// 누른 이미지가 든 본문(BoardMarkdown 의 data-lightbox-group)의 이미지를 순서대로 모아 크게 보기를 띄운다.
+// 여러 장이면 크게 보기 창의 양옆 화살표·스와이프로 넘긴다 (회보처럼 이미지로만 된 글, PM 2026-12-22).
+// 아직 받는 중인 이미지는 자리표시라 빠진다. 본문 밖에서 쓰이면 누른 한 장만
+function openBodyLightbox(clicked) {
+  const group = clicked.closest('[data-lightbox-group]');
+  const imgs = group ? [...group.querySelectorAll('img[data-lightbox-item]')] : [clicked];
+  const images = imgs.map((img) => ({ src: img.getAttribute('src'), alt: img.getAttribute('alt') ?? '' }));
+  openLightbox(images, Math.max(0, imgs.indexOf(clicked)));
+}
+
 // 마크다운 본문의 이미지 한 장.
 // 우리 서버 파일이면 blob 으로 받아 보여주고, 외부 주소면 그대로 쓴다.
 export default function AuthedImage({ src, alt = '', width, height, ...rest }) {
@@ -91,8 +101,9 @@ export default function AuthedImage({ src, alt = '', width, height, ...rest }) {
       width={width}
       height={height}
       loading="lazy"
-      // 누르면 크게 보기 (사이트 공용 라이트박스, PM 2026-09-21)
-      onClick={() => openLightbox([{ src: fileId ? blobUrl : src, alt }])}
+      // 누르면 크게 보기 (사이트 공용 라이트박스, PM 2026-09-21) — 같은 본문의 다른 이미지도 넘겨 볼 수 있게 함께 싣는다
+      data-lightbox-item=""
+      onClick={(event) => openBodyLightbox(event.currentTarget)}
       className="h-auto max-w-full cursor-zoom-in rounded-[4px]"
     />
   );

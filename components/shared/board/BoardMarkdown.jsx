@@ -104,6 +104,8 @@ export default function BoardMarkdown({ content = '' }) {
 
   return (
     <div
+      // 본문 이미지를 누르면 이 안의 이미지 전부를 크게 보기로 넘겨 본다 (AuthedImage, PM 2026-12-22)
+      data-lightbox-group=""
       className="w-full break-words text-[15px] leading-[1.65] tracking-[-0.32px] text-ink lg:text-[16px] lg:leading-[1.6]
         [&_:not(pre)>code]:rounded-[3px] [&_:not(pre)>code]:bg-surface-2
         [&_:not(pre)>code]:px-[5px] [&_:not(pre)>code]:py-[2px] [&_:not(pre)>code]:text-[14px]
