@@ -15,6 +15,7 @@ import { toast } from '@/lib/toast';
 import useAuthStore from '@/stores/useAuthStore';
 import GalleryTile from './GalleryTile';
 import GalleryUploadModal from './GalleryUploadModal';
+import GalleryYearRail from './GalleryYearRail';
 
 // 활동 사진 — 서버(gallery_photos)에서 학기별로 받아 한 페이지에 이어 붙인다 (PM 2026-10-10 밤).
 // 로그인 회원은 누구나 올리고, 본인·관리자는 지운다(관리자가 지우면 숨김). 관리자에겐 관리 페이지 버튼.
@@ -203,30 +204,64 @@ const Gallery = () => {
     return () => io.disconnect();
   }, [meta, loadingMore, visibleCount, semesters.length, revealUpTo]);
 
+  // 고른 학기로 내려가는 동안에는 지나치는 학기들이 차례로 '보고 있는 학기'로 잡힌다 — 드롭다운·연도 표시가 그동안 깜빡이지 않게
+  // 고른 값을 붙잡아 두었다가 스크롤이 멈추면 놓는다(scrollend 가 없는 브라우저·스크롤이 안 일어난 경우는 타이머로)
+  const [lockedSemester, setLockedSemester] = useState(null);
+  const lockTimerRef = useRef(null);
+  const lockSemester = (label, ms) => {
+    setLockedSemester(label);
+    clearTimeout(lockTimerRef.current);
+    lockTimerRef.current = setTimeout(() => setLockedSemester(null), ms);
+  };
+  useEffect(() => {
+    const release = () => setLockedSemester(null);
+    window.addEventListener('scrollend', release);
+    return () => {
+      window.removeEventListener('scrollend', release);
+      clearTimeout(lockTimerRef.current);
+    };
+  }, []);
+  const shownSemester = lockedSemester ?? activeSemester;
+
   const jump = async (label) => {
     const idx = semesters.indexOf(label);
     if (idx < 0) return;
     setActiveSemester(label);
+    lockSemester(label, 8000);
     if (idx >= visibleCount) await revealUpTo(idx + 1);
     setPendingJump(label);
   };
   useEffect(() => {
     if (!pendingJump) return;
     if (semesters.indexOf(pendingJump) >= visibleCount) return;
+    lockSemester(pendingJump, 'onscrollend' in window ? 5000 : 1500);
     scrollToSemester(pendingJump);
     setPendingJump(null);
   }, [pendingJump, visibleCount, semesters]);
 
-  // 연도 바로가기 — /gallery?year=2021 로 들어오면 그해의 가장 최근 학기 구간으로 내려간다 (동문회보 링크, PM 2026-12-22).
-  // 처음 학기 목록을 받았을 때 한 번만 본다
+  // 연도 바로가기 — 그해의 가장 최근 학기 구간으로 내려간다. 연도 목록은 사진이 있는 학기 라벨(2026-2학기)의 앞 네 자리에서 뽑는다.
+  // 화면의 연도 레일(GalleryYearRail, PM 2026-12-22)과 /gallery?year=2021 주소(동문회보 링크)가 같이 쓴다
+  const years = [...new Set(semesters.map((l) => l.slice(0, 4)))];
+  const activeYear = (shownSemester ?? semesters[0])?.slice(0, 4) ?? null; // 맨 위에서는 아직 걸린 구간이 없다 — 학기 드롭다운처럼 첫 학기로
+  const [yearBusy, setYearBusy] = useState(false);
+  const jumpYear = async (year) => {
+    const label = semesters.find((l) => l.startsWith(`${year}-`));
+    if (!label) return;
+    setYearBusy(true);
+    try {
+      await jump(label);
+    } finally {
+      setYearBusy(false);
+    }
+  };
+  // 주소의 year 는 처음 학기 목록을 받았을 때 한 번만 본다
   const yearJumpCheckedRef = useRef(false);
   useEffect(() => {
     if (!meta || yearJumpCheckedRef.current) return;
     yearJumpCheckedRef.current = true;
     const year = new URLSearchParams(window.location.search).get('year');
     if (!/^\d{4}$/.test(year ?? '')) return;
-    const label = semesters.find((l) => l.startsWith(`${year}-`));
-    if (label) jump(label);
+    jumpYear(year);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [meta]);
 
@@ -281,7 +316,7 @@ const Gallery = () => {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h2 className="font-semibold text-[20px] leading-[1.5] tracking-[-0.02em] text-ink md:text-[24px]">활동 사진</h2>
           <div className="flex flex-wrap items-center gap-2">
-            <SemesterJump semesters={semesters} value={activeSemester} onJump={jump} />
+            <SemesterJump semesters={semesters} value={shownSemester} onJump={jump} />
             {/* 사진 올리기 · 내가 올린 사진 관리 · 관리자 메뉴 — 버튼이 많아 ⋮ 하나에 모았다 (PM 2026-10-12) */}
             {isLoggedIn && meta && <GalleryMenu manageMine={manageMine} onUpload={() => setUploadOpen(true)} onToggleManage={() => setManageMine((v) => !v)} />}
           </div>
@@ -296,14 +331,18 @@ const Gallery = () => {
       {!meta && !error && <AppLoading />}
       {error && <p className="py-10 text-center text-[14px] text-ink-3">{error}</p>}
 
-      {meta &&
-        visibleSemesters.map((label) => {
+      {meta && (
+        // 태블릿~1339px 는 오른쪽 빈 칸이 없어 연도 레일 자리(46px)를 사진 옆에 내준다. 그보다 넓으면 레일이 본문 밖 빈 칸에 서고, 폰은 레일 없이 스크롤할 때만 연도가 뜬다
+        <div className={`relative flex flex-col gap-8 md:gap-[40px] ${years.length > 1 ? 'tablet:pr-[46px] min-[1340px]:pr-0' : ''}`}>
+          <GalleryYearRail years={years} activeYear={activeYear} busy={yearBusy} onJump={jumpYear} />
+          {visibleSemesters.map((label) => {
           const photos = photosBySemester[label] ?? [];
           const isCurrent = label === meta.currentSemester;
           const mobileRows = buildRows(photos, ROW_TARGETS_MOBILE);
           const desktopRows = buildRows(photos, ROW_TARGETS_DESKTOP);
           return (
-            <section key={label} id={semesterAnchorId(label)} className="flex scroll-mt-[72px] flex-col gap-3">
+            // 태블릿 이상은 헤더(160px)가 따라 내려오므로 그 아래로 도착하게 한다
+            <section key={label} id={semesterAnchorId(label)} className="flex scroll-mt-[72px] flex-col gap-3 tablet:scroll-mt-[176px]">
               <h3 className="flex items-baseline gap-2 text-[16px] font-semibold tracking-[-0.02em] text-ink md:text-[18px]">
                 {label}
                 {isCurrent && <span className="rounded-full bg-inverse px-2 py-[1px] text-[10px] font-medium text-inverse-fg">이번 학기</span>}
@@ -325,7 +364,9 @@ const Gallery = () => {
               )}
             </section>
           );
-        })}
+          })}
+        </div>
+      )}
 
       <div ref={sentinelRef} className="h-px" aria-hidden />
       {meta && visibleCount < semesters.length ? (
