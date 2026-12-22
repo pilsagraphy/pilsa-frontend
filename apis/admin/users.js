@@ -2,7 +2,8 @@
 import axiosInstance from '@/apis/axiosInstance';
 
 // 1. 회원 목록 (GET /api/admin/users) [ADMIN]
-//    쿼리: page, size, keyword, sort
+//    쿼리: page, size, keyword, sort,
+//          memberType(STUDENT|ALUMNI — 신분 필터), adminLevel(0~3 — 권한 필터). 둘 다 생략하면 전체
 //    응답: { totalPages, totalCount, members: [{ userId, loginId, name, phone,
 //           studentNo, email, memberType, adminLevel, postCount, commentCount,
 //           banStartAt, banEndAt, banStatus }] }

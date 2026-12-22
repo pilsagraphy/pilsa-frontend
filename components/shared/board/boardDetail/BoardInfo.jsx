@@ -8,6 +8,7 @@ import AdminUserPopover from '@/components/shared/admin/AdminUserPopover';
 
 import StateChip from './StateChip';
 import CategoryBadge from '@/components/shared/board/boardList/CategoryBadge';
+import PostScopeTag from '@/components/shared/board/postScope/PostScopeTag';
 
 function Divider({ dark = false }) {
   return <div className={['w-full h-px', dark ? 'bg-line-strong' : 'bg-line'].join(' ')} />;
@@ -29,8 +30,18 @@ function Badge({ label }) {
 //   게시판 이름 옆에 붙이면 '게시판이 공개'라는 뜻으로 읽히므로 제목 옆에 둔다.
 //   (dev 머지 때 시그니처에서 빠졌는데 본문은 계속 써서 게시글 상세가 통째로 죽었다 — 2026-09-20)
 // viewCount: 조회수. 넘기면 등록일 오른쪽에 붙인다 (회원 상세). 관리자 상세는 안 넘겨 모양이 그대로다
+// readScope: 글 공개 범위. 재학생 전용 / 동문회 전용 글이면 제목 옆에 표시한다 (전체 공개는 표시 없음)
 // authorId: 작성자 user_id (익명 글은 null). 관리자가 보면 작성자 이름이 회원 요약 팝업으로 열린다 (PM 2026-10-10)
-export default function BoardInfo({ badgeLabel, title, date, author, stateLabel, viewCount, authorId = null }) {
+export default function BoardInfo({
+  badgeLabel,
+  title,
+  date,
+  author,
+  stateLabel,
+  viewCount,
+  readScope,
+  authorId = null,
+}) {
   const isMdUp = useMinWidthMd();
   const adminLevel = useAuthStore((s) => s.adminLevel);
   const safeTitle = title ?? '';
@@ -55,6 +66,7 @@ export default function BoardInfo({ badgeLabel, title, date, author, stateLabel,
             <h2 className="min-w-0 flex-1 text-[16px] leading-snug tracking-[-0.36px] text-ink">
               {safeTitle}
             </h2>
+            <PostScopeTag readScope={readScope} />
           </div>
         </div>
 
@@ -101,6 +113,7 @@ export default function BoardInfo({ badgeLabel, title, date, author, stateLabel,
           >
             {safeTitle}
           </h2>
+          <PostScopeTag readScope={readScope} />
           {stateLabel && <StateChip label={stateLabel} />}
         </div>
       </div>

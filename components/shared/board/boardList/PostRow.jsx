@@ -2,13 +2,14 @@
 
 import { TableCell, TableRow } from '@/components/ui/table';
 import CategoryBadge from './CategoryBadge';
+import PostScopeTag from '@/components/shared/board/postScope/PostScopeTag';
 import { cn } from '@/lib/utils';
 import { Image as ImageIcon, Paperclip } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ROUTES } from '@/constants/routes';
 
 // 목록 응답 항목: postId, title, authorName, likeCount, viewCount, commentCount,
-//                categoryName, isPinned, isAnonymous, hasAttachment, hasImage, created
+//                categoryName, isPinned, isAnonymous, hasAttachment, hasImage, readScope, created
 export default function PostRow({ post, boardId, board, listQuery = '' }) {
   const router = useRouter();
 
@@ -47,6 +48,8 @@ export default function PostRow({ post, boardId, board, listQuery = '' }) {
         <div className="flex items-center gap-2 min-w-0">
           {badgeLabel && <CategoryBadge>{badgeLabel}</CategoryBadge>}
           <span className="truncate">{post.title}</span>
+          {/* 재학생 전용 / 동문회 전용 글 표시 (전체 공개 글에는 없다) */}
+          <PostScopeTag readScope={post.readScope} />
           {post.hasImage && (
             <span className="flex-shrink-0 text-ink-3">
               <ImageIcon size={16} />

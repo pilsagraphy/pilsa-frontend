@@ -325,11 +325,21 @@ export default function BoardRichEditor({
         tempSrc: `${UPLOADING_PREFIX}${Date.now()}-${index}-${file.name}`,
       }));
 
-      let chain = editor.chain().focus();
-      entries.forEach(({ file, tempSrc }) => {
-        chain = chain.setImage({ src: tempSrc, alt: file.name });
-      });
-      chain.run();
+      // 고른 이미지를 **한 번에** 커서 뒤에 넣는다.
+      // 예전엔 setImage 를 장수만큼 이어 불렀는데, 이미지를 넣으면 그 이미지가 '선택된' 상태가 되고
+      // 다음 setImage 는 선택된 것을 갈아치운다 → 여러 장을 골라도 마지막 한 장만 남았다.
+      // 본문의 이미지를 눌러 둔(선택한) 채로 한 장을 더 넣어도 같은 이유로 그 이미지가 사라졌다 (제보 2026-12-22).
+      // 그래서 선택을 갈아치우지 않고 선택의 '끝' 자리에 끼워 넣는다 — 선택된 이미지·글자는 그대로 남는다
+      const insertAt = editor.state.selection.to;
+      editor
+        .chain()
+        .focus()
+        .insertContentAt(
+          insertAt,
+          entries.map(({ file, tempSrc }) => ({ type: 'image', attrs: { src: tempSrc, alt: file.name } })),
+          { updateSelection: true }
+        )
+        .run();
 
       try {
         setUploading(true);

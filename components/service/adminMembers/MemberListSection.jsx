@@ -18,11 +18,15 @@ import MemberTable from './MemberTable';
 import MemberWithdrawModal from './MemberWithdrawModal';
 import MemberSuspendModal from './MemberSuspendModal';
 import MemberBanModal from './MemberBanModal';
+import MemberFilterSelect from './MemberFilterSelect';
 import {
+  ADMIN_LEVEL_FILTER_OPTIONS,
   LABEL_TO_MEMBER_TYPE,
+  MEMBER_FILTER_ALL,
   MEMBER_SORT_MAP,
   MEMBER_SORT_OPTIONS,
   ROLE_TO_ADMIN_LEVEL,
+  MEMBER_TYPE_FILTER_OPTIONS,
   mapApiMemberToRow,
 } from '@/constants/adminMembers';
 
@@ -32,6 +36,9 @@ export default function MemberListSection({ title = '회원 목록' }) {
   const [currentPage, setCurrentPage] = useState(1);
   const [sortOrder, setSortOrder] = useState('latest');
   const [searchQuery, setSearchQuery] = useState('');
+  // 필터: 신분(재학생/동문회) · 권한(일반회원/관리 Lv.1~3). 'all' 이면 조건을 보내지 않는다
+  const [memberTypeFilter, setMemberTypeFilter] = useState(MEMBER_FILTER_ALL);
+  const [adminLevelFilter, setAdminLevelFilter] = useState(MEMBER_FILTER_ALL);
   const [selectedIds, setSelectedIds] = useState([]);
   // 강제 탈퇴 확인 모달의 대상 회원 (null이면 닫힘)
   const [withdrawTarget, setWithdrawTarget] = useState(null);
@@ -66,11 +73,13 @@ export default function MemberListSection({ title = '회원 목록' }) {
         size: PAGE_SIZE,
         keyword: searchQuery.trim(),
         sort: MEMBER_SORT_MAP[sortOrder] ?? sortOrder,
+        ...(memberTypeFilter !== MEMBER_FILTER_ALL ? { memberType: memberTypeFilter } : {}),
+        ...(adminLevelFilter !== MEMBER_FILTER_ALL ? { adminLevel: Number(adminLevelFilter) } : {}),
       });
     } catch {
       // 실패 문구는 스토어 error로 노출된다
     }
-  }, [fetchUsers, currentPage, searchQuery, sortOrder]);
+  }, [fetchUsers, currentPage, searchQuery, sortOrder, memberTypeFilter, adminLevelFilter]);
 
   useEffect(() => {
     loadUsers();
@@ -89,6 +98,16 @@ export default function MemberListSection({ title = '회원 목록' }) {
 
   const handleSearchChange = (value) => {
     setSearchQuery(value);
+    resetToFirstPage();
+  };
+
+  const handleMemberTypeFilterChange = (value) => {
+    setMemberTypeFilter(value);
+    resetToFirstPage();
+  };
+
+  const handleAdminLevelFilterChange = (value) => {
+    setAdminLevelFilter(value);
     resetToFirstPage();
   };
 
@@ -194,7 +213,30 @@ export default function MemberListSection({ title = '회원 목록' }) {
           폭이 모자라면 ① 검색창이 120px 까지 줄고 ② 그래도 안 되면 버튼 묶음이 아랫줄 오른쪽으로 내려간다 — 겹치지 않는다.
           예전엔 검색창이 296px 고정이라 중간 폭에서 버튼 위에 겹쳐 그려졌다 (PM, 2026-09-26) */}
       <div className="mb-[5px] mt-[5px] flex flex-col gap-3 md:mb-4 md:mt-[10px] md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-4">
-        <div className="flex min-w-0 flex-row md:flex-1 md:basis-[260px] items-center gap-2">
+        {/* 조회 조건: 신분 · 권한 필터 + 정렬 · 검색.
+            모바일은 필터 둘이 한 줄을 반씩 나눠 갖고(너무 좁지도, 한 칸이 화면을 다 차지하지도 않게),
+            그 아랫줄에 정렬 + 검색이 온다. 넓은 화면은 한 줄에 나란히 두되 필터는 고정 폭이다.
+            중간 폭(md~lg)은 조회 조건이 한 줄을 다 쓰고 조치 버튼이 아랫줄 오른쪽으로 내려간다 — 겹치지 않게 */}
+        <div className="flex min-w-0 flex-col gap-2 md:w-full md:flex-row md:flex-wrap md:items-center xl:w-auto xl:flex-1">
+        <div className="grid grid-cols-2 gap-2 md:flex md:shrink-0">
+          <div className="min-w-0 md:w-[108px]">
+            <MemberFilterSelect
+              label="신분"
+              value={memberTypeFilter}
+              options={MEMBER_TYPE_FILTER_OPTIONS}
+              onValueChange={handleMemberTypeFilterChange}
+            />
+          </div>
+          <div className="min-w-0 md:w-[124px]">
+            <MemberFilterSelect
+              label="권한"
+              value={adminLevelFilter}
+              options={ADMIN_LEVEL_FILTER_OPTIONS}
+              onValueChange={handleAdminLevelFilterChange}
+            />
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-row items-center gap-2 md:flex-1 md:basis-[260px]">
           <div className="w-[110px] shrink-0 sm:w-auto">
             <SortSelect
               value={sortOrder}
@@ -209,6 +251,7 @@ export default function MemberListSection({ title = '회원 목록' }) {
               placeholder="ID / 이름 검색"
             />
           </div>
+        </div>
         </div>
 
         <div className="flex shrink-0 flex-row items-center gap-2 md:ml-auto">

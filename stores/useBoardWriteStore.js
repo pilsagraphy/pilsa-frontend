@@ -8,6 +8,9 @@ const INITIAL = {
   content: '',
   categoryId: '',
   isAnonymous: false,
+  // 글 공개 범위 — MEMBER(전체 공개, 기본) / STUDENT(재학생 전용) / ALUMNI(동문회 전용).
+  // 공개 범위를 허용한 게시판(board.allowPostScope)에서만 화면에 나오고 서버로 보낸다
+  readScope: 'MEMBER',
   // '중요' 글일 때 회원에게 알림을 보낼지 — 관리자가 정한다 (PM, 2026-09-21). 수정 화면은 이미 중요였으면 기본 끔
   notifyPinned: true,
   // 알림 보낼 쪽 ['STUDENT', 'ALUMNI'] — 체크박스를 직접 만지기 전에는 null (= notifyPinned 를 따라 고를 수 있는 쪽 전부/없음).
@@ -57,6 +60,7 @@ const useBoardWriteStore = create((set) => ({
     })),
   setCategoryId: (categoryId) => set({ categoryId }),
   setIsAnonymous: (isAnonymous) => set({ isAnonymous }),
+  setReadScope: (readScope) => set({ readScope }),
   setNotifyPinned: (notifyPinned) => set({ notifyPinned }),
   setNotifyPinnedSides: (notifyPinnedSides) => set({ notifyPinnedSides }),
   setFiles: (files) => set({ files }),
@@ -102,8 +106,10 @@ const useBoardWriteStore = create((set) => ({
       draftAttachments: state.draftAttachments.filter((file) => file.attachmentId !== attachmentId),
     })),
 
-  // 수정 화면 진입 시 기존 값으로 폼 채우기 (넘기지 않은 필드는 초기값)
-  setForm: (form) => set({ ...INITIAL, ...form }),
+  // 수정 화면 진입 시 기존 값으로 폼 채우기 (넘기지 않은 필드는 초기값).
+  // 공개 범위만은 넘기지 않으면 지금 고른 값을 둔다 — 초안에는 공개 범위가 저장되지 않아,
+  // 초안을 불러올 때 방금 고른 범위가 전체 공개로 되돌아가면 안 된다
+  setForm: (form) => set((state) => ({ ...INITIAL, readScope: state.readScope, ...form })),
 
   resetForm: () => set({ ...INITIAL }),
 }));

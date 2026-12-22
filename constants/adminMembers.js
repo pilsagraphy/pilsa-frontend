@@ -87,6 +87,22 @@ export const MEMBER_SORT_MAP = {
   oldest: 'oldest',
 };
 
+// ─────────────────────────── 목록 필터 ───────────────────────────
+// '전체'를 뜻하는 값 — Select 는 빈 문자열을 값으로 쓸 수 없어 문자열 상수를 둔다
+export const MEMBER_FILTER_ALL = 'all';
+
+// 신분 필터 선택지. value 는 서버 memberType 그대로
+export const MEMBER_TYPE_FILTER_OPTIONS = [
+  { value: 'STUDENT', label: MEMBER_TYPE_LABELS.STUDENT },
+  { value: 'ALUMNI', label: MEMBER_TYPE_LABELS.ALUMNI },
+];
+
+// 권한(관리 레벨) 필터 선택지. value 는 서버 adminLevel 을 문자열로 (Radix Select 제약)
+export const ADMIN_LEVEL_FILTER_OPTIONS = [0, 1, 2, 3].map((level) => ({
+  value: String(level),
+  label: ADMIN_LEVEL_ROLES[level],
+}));
+
 // 정렬 선택지
 // TODO: 실제 정렬 기준은 API 스펙 확정 후 디자인팀과 맞출 것
 export const MEMBER_SORT_OPTIONS = [
