@@ -332,8 +332,8 @@ const Gallery = () => {
       {error && <p className="py-10 text-center text-[14px] text-ink-3">{error}</p>}
 
       {meta && (
-        // 태블릿~1339px 는 오른쪽 빈 칸이 없어 연도 레일 자리(46px)를 사진 옆에 내준다. 그보다 넓으면 레일이 본문 밖 빈 칸에 서고, 폰은 레일 없이 스크롤할 때만 연도가 뜬다
-        <div className={`relative flex flex-col gap-8 md:gap-[40px] ${years.length > 1 ? 'tablet:pr-[46px] min-[1340px]:pr-0' : ''}`}>
+        // 연도 레일은 PC(1024px~)에만 있다. 1024~1339px 는 오른쪽 빈 칸이 없어 레일 자리(46px)를 사진 옆에 내주고, 그보다 넓으면 레일이 본문 밖 빈 칸에 선다
+        <div className={`relative flex flex-col gap-8 md:gap-[40px] ${years.length > 1 ? 'desktop:pr-[46px] min-[1340px]:pr-0' : ''}`}>
           <GalleryYearRail years={years} activeYear={activeYear} busy={yearBusy} onJump={jumpYear} />
           {visibleSemesters.map((label) => {
           const photos = photosBySemester[label] ?? [];
