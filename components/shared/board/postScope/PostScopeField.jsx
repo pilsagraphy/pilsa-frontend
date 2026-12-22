@@ -2,7 +2,7 @@
 
 import { useId } from 'react';
 
-import { POST_SCOPE_HINTS, POST_SCOPE_LABELS } from '@/constants/postScope';
+import { POST_SCOPE_LABELS } from '@/constants/postScope';
 import { cn } from '@/lib/utils';
 
 // 글쓰기·수정 폼의 '공개 범위' 선택.
@@ -13,16 +13,8 @@ import { cn } from '@/lib/utils';
 // 넓은 화면에서는 칸마다 고정 폭을 줘 버튼이 화면 끝까지 늘어지지 않는다.
 //
 // options: 고를 수 있는 범위 값 배열 (constants/postScope 의 getSelectablePostScopes)
-// remember: 이번 선택이 다음 글쓰기의 기본값이 되는 화면(글쓰기)에서만 켠다. 수정 화면은 그 글에만 적용된다.
-export default function PostScopeField({
-  value,
-  onChange,
-  options = [],
-  disabled = false,
-  remember = false,
-}) {
+export default function PostScopeField({ value, onChange, options = [], disabled = false }) {
   const labelId = useId();
-  const hintId = useId();
 
   if (options.length < 2) return null; // 고를 것이 없으면 그리지 않는다
 
@@ -38,7 +30,6 @@ export default function PostScopeField({
       <div
         role="radiogroup"
         aria-labelledby={labelId}
-        aria-describedby={hintId}
         className="grid w-full overflow-hidden rounded-[4px] border border-line-strong bg-surface md:w-fit"
         style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
       >
@@ -67,11 +58,6 @@ export default function PostScopeField({
           );
         })}
       </div>
-
-      <p id={hintId} className="text-[13px] leading-[1.5] tracking-[-0.26px] text-ink-3">
-        {POST_SCOPE_HINTS[value] ?? ''}
-        {remember ? ' 선택한 범위는 다음 글쓰기에도 유지됩니다.' : ''}
-      </p>
     </div>
   );
 }

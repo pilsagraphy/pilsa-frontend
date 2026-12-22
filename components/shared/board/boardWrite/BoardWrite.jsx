@@ -23,7 +23,6 @@ import {
   boardForNotify,
   getSelectablePostScopes,
   loadLastPostScope,
-  saveLastPostScope,
 } from '@/constants/postScope';
 
 const MESSAGE_CLASS = 'px-4 py-12 text-center text-sm text-ink-3 lg:py-20 lg:text-base';
@@ -188,9 +187,6 @@ export default function BoardWrite({ boardId }) {
       if (draftId) formData.append('draftId', String(draftId));
 
       await createBoardPost(boardId, formData);
-
-      // 이번에 고른 공개 범위를 다음 글쓰기의 기본값으로 기억한다 (발행에 성공했을 때만)
-      if (allowPostScope) saveLastPostScope(userId, boardId, readScope || POST_SCOPE_MEMBER);
 
       await alertDialog('작성이 완료되었습니다.');
       resetForm();

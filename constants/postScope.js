@@ -17,14 +17,6 @@ export const POST_SCOPE_LABELS = {
   [POST_SCOPE_ALUMNI]: '동문회 전용',
 };
 
-// 고른 범위가 실제로 누구에게 보이는지 한 줄로 알려주는 안내문.
-// 선택이 다음 글쓰기까지 유지되므로, 지금 무엇이 골라져 있는지 글자로도 확인할 수 있어야 한다.
-export const POST_SCOPE_HINTS = {
-  [POST_SCOPE_MEMBER]: '재학생과 동문회 모두 볼 수 있어요.',
-  [POST_SCOPE_STUDENT]: '재학생만 볼 수 있어요.',
-  [POST_SCOPE_ALUMNI]: '동문회만 볼 수 있어요.',
-};
-
 export const isPostScope = (value) => ALL_SCOPES.includes(value);
 
 // 전체 공개가 아닌 글에만 붙이는 표시. 전체 공개가 기본이라 그쪽에는 아무것도 붙이지 않는다.
@@ -56,7 +48,8 @@ export function boardForNotify(board, readScope) {
 }
 
 // ─────────────── 마지막으로 고른 공개 범위 기억 ───────────────
-// '한 번 고르면 다음 글쓰기에도 유지'. 계정·게시판별로 이 기기에 저장한다
+// '한 번 고르면 다음 글쓰기에도 유지'. 새 글에서 고르는 순간 계정·게시판별로 이 기기에 저장한다
+// (발행하지 않고 나가도 남는다 — 익명 체크 기억과 같은 방식. 수정 화면의 선택은 기억하지 않는다)
 // (다른 계정으로 로그인했을 때 앞사람의 선택이 따라오지 않게 userId 를 키에 넣는다).
 const storageKey = (userId, boardId) => `pilsa:postScope:${userId}:${boardId}`;
 
