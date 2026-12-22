@@ -73,8 +73,9 @@ export default function Edit({ boardId, postId }) {
           content: detail?.content ?? '',
           categoryId: matched?.categoryId ? String(matched.categoryId) : '',
           isAnonymous: Boolean(detail?.isAnonymous),
-          // 이미 중요인 글은 기본으로 알림을 끈다 (고칠 때마다 전원에게 가면 안 된다). 새로 중요를 붙이면 켜진 채로 시작
-          notifyPinned: !detail?.isPinned,
+          // 이미 중요·알림 카테고리('회보' 등)인 글은 기본으로 알림을 끈다 (고칠 때마다 전원에게 가면 안 된다).
+          // 새로 중요·알림 카테고리를 붙이면 켜진 채로 시작
+          notifyPinned: !(detail?.isPinned || matched?.notifiable),
           notifyPinnedSides: null,
           files: [],
           // 이미 붙어 있는 첨부를 폼에 실어 화면에 보여주고, 지울 것만 골라내게 한다

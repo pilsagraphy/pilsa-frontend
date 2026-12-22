@@ -109,8 +109,11 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
   const [categories, setCategories] = useState([]);
   // 게시판이 카테고리를 안 쓰면 관리자용 '중요'만 오고, 그것마저 없으면 칸을 그리지 않는다
   const showCategory = Boolean(board?.categoryMode) || categories.length > 0;
-  // '중요'(PINNED)를 골랐을 때만 알림 체크가 보인다 — 중요 글은 열람 회원 전원에게 알림이 가므로 관리자가 끌 수 있어야 한다
-  const pinnedSelected = isAdmin && categories.some((c) => String(c.categoryId) === String(categoryId) && c.code === 'PINNED');
+  // '중요'(PINNED)나 알림 카테고리(notifiable, 예: 동문회 공지 '회보')를 골랐을 때만 알림 체크가 보인다 —
+  // 그런 글은 열람 회원 전원에게 알림이 가므로 관리자가 끌 수 있어야 한다 (PM 2026-12-22)
+  const pinnedSelected =
+    isAdmin &&
+    categories.some((c) => String(c.categoryId) === String(categoryId) && (c.code === 'PINNED' || c.notifiable));
 
   // 알림 보낼 쪽 (재학생 / 동문회) — 게시판 열람 범위와 내 신분·레벨로 고를 수 있는 쪽이 정해진다
   const memberType = useAuthStore((s) => s.memberType);

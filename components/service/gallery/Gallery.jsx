@@ -217,6 +217,19 @@ const Gallery = () => {
     setPendingJump(null);
   }, [pendingJump, visibleCount, semesters]);
 
+  // 연도 바로가기 — /gallery?year=2021 로 들어오면 그해의 가장 최근 학기 구간으로 내려간다 (동문회보 링크, PM 2026-12-22).
+  // 처음 학기 목록을 받았을 때 한 번만 본다
+  const yearJumpCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!meta || yearJumpCheckedRef.current) return;
+    yearJumpCheckedRef.current = true;
+    const year = new URLSearchParams(window.location.search).get('year');
+    if (!/^\d{4}$/.test(year ?? '')) return;
+    const label = semesters.find((l) => l.startsWith(`${year}-`));
+    if (label) jump(label);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meta]);
+
   const refresh = (label) => fetchSemester(label ?? meta?.currentSemester).catch(() => {});
 
   // 사진 고치기 — 제목·해시태그만 (학기·올린 사람은 관리자가 활동 사진 관리에서).
