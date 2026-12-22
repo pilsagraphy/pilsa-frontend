@@ -7,10 +7,10 @@ import { create } from 'zustand';
 // "목록 맨 위로 올라간다" (테스터 제보, 2026-10-02). 여기 담아 둔 결과로 첫 페인트부터 행을 그리고,
 // 떠날 때 적어 둔 scrollY 로 돌아간다. 새로고침하면 스토어가 비어 저절로 맨 위에서 시작한다.
 //
-// 키: boardId|page|sort|keyword|categoryId — 같은 조건으로 돌아왔을 때만 쓴다.
+// 키: boardId|page|sort|keyword|categoryId|readScope — 같은 조건으로 돌아왔을 때만 쓴다.
 // 계정이 바뀌면 전부 버린다 (useAuthStore.logout → reset).
-export const listKey = (boardId, { page, sort, keyword, categoryId }) =>
-  [boardId, page, sort, keyword ?? '', categoryId ?? ''].join('|');
+export const listKey = (boardId, { page, sort, keyword, categoryId, readScope }) =>
+  [boardId, page, sort, keyword ?? '', categoryId ?? '', readScope ?? ''].join('|');
 
 const useBoardListStore = create((set) => ({
   entries: {}, // { [key]: { posts, totalPages, scrollY } }

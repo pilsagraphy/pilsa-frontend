@@ -13,6 +13,7 @@ import { getErrorMessage } from '@/apis/auth';
 import { pinnedNotifyState } from '@/lib/audience';
 import { ROUTES } from '@/constants/routes';
 import { alertDialog, confirmDialog } from '@/stores/useDialogStore';
+import { POST_SCOPE_MEMBER, boardForNotify, isPostScope } from '@/constants/postScope';
 
 const MESSAGE_CLASS = 'py-20 text-center text-ink-3';
 
@@ -26,6 +27,7 @@ export default function Edit({ boardId, postId }) {
     content,
     categoryId,
     isAnonymous,
+    readScope,
     notifyPinned,
     notifyPinnedSides,
     files,
@@ -73,6 +75,7 @@ export default function Edit({ boardId, postId }) {
           content: detail?.content ?? '',
           categoryId: matched?.categoryId ? String(matched.categoryId) : '',
           isAnonymous: Boolean(detail?.isAnonymous),
+          readScope: isPostScope(detail?.readScope) ? detail.readScope : POST_SCOPE_MEMBER,
           // 이미 중요·알림 카테고리('회보' 등)인 글은 기본으로 알림을 끈다 (고칠 때마다 전원에게 가면 안 된다).
           // 새로 중요·알림 카테고리를 붙이면 켜진 채로 시작
           notifyPinned: !(detail?.isPinned || matched?.notifiable),
@@ -132,11 +135,19 @@ export default function Edit({ boardId, postId }) {
       // '중요' 글 알림 — 고른 쪽(재학생/동문회/전체)에 "(수정)" 알림이 간다
       if (categoryId) {
         const { memberType, adminLevel } = useAuthStore.getState();
-        const { target } = pinnedNotifyState(board, memberType, adminLevel, notifyPinned, notifyPinnedSides);
+        const { target } = pinnedNotifyState(
+          boardForNotify(board, readScope),
+          memberType,
+          adminLevel,
+          notifyPinned,
+          notifyPinnedSides
+        );
         formData.append('notify', String(target !== 'NONE'));
         formData.append('notifyTarget', target);
       }
       if (board?.allowAnonymous) formData.append('isAnonymous', String(Boolean(isAnonymous)));
+      // 공개 범위 — 값을 바꾸지 않았으면 서버가 기존 값을 그대로 둔다
+      if (board?.allowPostScope) formData.append('readScope', readScope || POST_SCOPE_MEMBER);
       // 첨부는 증분 방식이다 — 유지할 기존 첨부는 아무것도 보내지 않고,
       // 지울 기존 첨부만 deleteAttachmentIds 로, 새로 올릴 파일만 files 로 보낸다.
       if (board?.allowAttachment) {

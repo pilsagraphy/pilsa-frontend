@@ -11,6 +11,9 @@ import SortSelect from './SortSelect';
 import CategorySelect from './CategorySelect';
 import SearchInput from './SearchInput';
 import BoardControlsMobile from './BoardControlsMobile';
+import PostScopeFilter from '@/components/shared/board/postScope/PostScopeFilter';
+import { POST_SCOPE_FILTER_ALL, getSelectablePostScopes, isPostScope } from '@/constants/postScope';
+import useAuthStore from '@/stores/useAuthStore';
 import PostTable from './PostTable';
 import WriteButton from './WriteButton';
 import PaginationWithEllipsis from '@/components/shared/PaginationWithEllipsis';
@@ -37,6 +40,12 @@ export default function BoardSection({ boardId }) {
   const title = board?.boardName ?? '';
   const categoryMode = Boolean(board?.categoryMode);
   const canWrite = Boolean(board?.canWrite);
+  // 글별 공개 범위(전체 공개 / 재학생 전용 / 동문회 전용)를 쓰는 게시판만 필터를 보여 준다.
+  // 선택지는 내가 볼 수 있는 범위까지만 — 일반 회원은 전체 공개 + 자기 신분, 관리자는 전부
+  const allowPostScope = Boolean(board?.allowPostScope);
+  const memberType = useAuthStore((s) => s.memberType);
+  const adminLevel = useAuthStore((s) => s.adminLevel);
+  const filterScopes = allowPostScope ? getSelectablePostScopes({ memberType, adminLevel }) : [];
 
   // 목록 상태는 주소(쿼리)에서 읽어와 시작한다 —
   // 글을 보고 돌아왔을 때 페이지·검색어가 그대로 복원되고, 목록 주소를 공유할 수도 있다.
@@ -53,6 +62,12 @@ export default function BoardSection({ boardId }) {
   const [searchInput, setSearchInput] = useState(() => searchParams.get('keyword') || '');
   const [searchKeyword, setSearchKeyword] = useState(() => searchParams.get('keyword') || '');
   const [category, setCategory] = useState(() => searchParams.get('categoryId') || 'all'); // 'all' | String(categoryId)
+  const [scopeFilter, setScopeFilter] = useState(() => {
+    const value = searchParams.get('readScope');
+    return isPostScope(value) ? value : POST_SCOPE_FILTER_ALL;
+  });
+  // 서버로 보낼 값 — 공개 범위를 안 쓰는 게시판이거나 '전체'면 비운다
+  const readScopeParam = allowPostScope && scopeFilter !== POST_SCOPE_FILTER_ALL ? scopeFilter : '';
 
   // 글을 보고 뒤로 돌아왔을 때 쓸 캐시 — 같은 조건(게시판·페이지·정렬·검색·카테고리)의 직전 결과와 스크롤 위치.
   // 첫 페인트부터 행을 그려야 브라우저 스크롤 복원이 먹는다 (빈 목록이면 문서가 짧아 0 으로 잘린다).
@@ -61,6 +76,7 @@ export default function BoardSection({ boardId }) {
     sort: sortOrder,
     keyword: searchKeyword.trim(),
     categoryId: category,
+    readScope: readScopeParam,
   });
   const cached = useBoardListStore((s) => s.entries[cacheKey]);
   const rememberList = useBoardListStore((s) => s.remember);
@@ -127,6 +143,7 @@ export default function BoardSection({ boardId }) {
     sort: sortOrder !== 'created' ? sortOrder : '',
     keyword: searchKeyword.trim(),
     categoryId: category !== 'all' ? category : '',
+    readScope: readScopeParam,
   });
 
   useEffect(() => {
@@ -135,6 +152,11 @@ export default function BoardSection({ boardId }) {
 
   const handleCategoryChange = (value) => {
     setCategory(value);
+    setCurrentPage(1);
+  };
+
+  const handleScopeFilterChange = (value) => {
+    setScopeFilter(value);
     setCurrentPage(1);
   };
 
@@ -180,6 +202,7 @@ export default function BoardSection({ boardId }) {
           sort: sortOrder,
           keyword: searchKeyword.trim(),
           categoryId: category,
+          readScope: readScopeParam,
         });
         if (!useBoardListStore.getState().entries[key]) setLoading(true);
         setErrorMessage('');
@@ -190,6 +213,7 @@ export default function BoardSection({ boardId }) {
           sort: sortOrder,
           ...(searchKeyword.trim() ? { keyword: searchKeyword.trim() } : {}),
           ...(categoryId !== undefined ? { categoryId } : {}),
+          ...(readScopeParam ? { readScope: readScopeParam } : {}),
         };
 
         const data = await getBoardPosts(boardId, params);
@@ -222,7 +246,7 @@ export default function BoardSection({ boardId }) {
     return () => {
       isIgnore = true;
     };
-  }, [boardId, currentPage, sortOrder, searchKeyword, category, rememberList, router]);
+  }, [boardId, currentPage, sortOrder, searchKeyword, category, readScopeParam, rememberList, router]);
 
   // 게시판 정책(플래그)이 확정되기 전에 화면을 그리면
   // 제목이 비고 글쓰기 버튼·카테고리·댓글 열이 '없는 게시판'처럼 보인다.
@@ -266,6 +290,12 @@ export default function BoardSection({ boardId }) {
             </div>
           )}
 
+          {allowPostScope && (
+            <div className="w-[96px] shrink-0 sm:w-auto">
+              <PostScopeFilter value={scopeFilter} onValueChange={handleScopeFilterChange} scopes={filterScopes} />
+            </div>
+          )}
+
           <div className="mb-[5px] min-w-0 flex-1 sm:min-w-[200px] lg:mb-0">
             <SearchInput value={searchInput} onChange={handleSearchChange} />
           </div>
@@ -284,6 +314,17 @@ export default function BoardSection({ boardId }) {
           searchInput={searchInput}
           onSearchChange={handleSearchChange}
         />
+        {/* 공개 범위 필터 — 컨트롤 줄에 드롭다운을 하나 더 끼우면 검색창이 너무 좁아져서 아랫줄에 칩으로 둔다 */}
+        {allowPostScope && (
+          <div className="mt-[10px]">
+            <PostScopeFilter
+              variant="chips"
+              value={scopeFilter}
+              onValueChange={handleScopeFilterChange}
+              scopes={filterScopes}
+            />
+          </div>
+        )}
       </div>
 
       <PostTable

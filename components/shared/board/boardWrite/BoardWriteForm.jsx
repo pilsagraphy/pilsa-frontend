@@ -14,6 +14,8 @@ import { getBoardCategories } from '@/apis/board';
 import { useMinWidthMd } from '@/lib/useMinWidthMd';
 import useAuthStore from '@/stores/useAuthStore';
 import { NOTIFY_SIDE_LABEL, pinnedNotifyState } from '@/lib/audience';
+import PostScopeField from '@/components/shared/board/postScope/PostScopeField';
+import { boardForNotify, getSelectablePostScopes, saveLastPostScope } from '@/constants/postScope';
 
 // 공통게시판 글쓰기/수정 공용 폼.
 // 노출 항목은 게시판 플래그(board)로 결정한다:
@@ -120,7 +122,33 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
   const adminLevel = useAuthStore((s) => s.adminLevel);
   const notifyPinnedSides = useBoardWriteStore((s) => s.notifyPinnedSides);
   const setNotifyPinnedSides = useBoardWriteStore((s) => s.setNotifyPinnedSides);
-  const pinnedNotify = pinnedNotifyState(board, memberType, adminLevel, notifyPinned, notifyPinnedSides);
+  // 글 공개 범위 (전체 공개 / 재학생 전용 / 동문회 전용) — 허용한 게시판만
+  const allowPostScope = Boolean(board?.allowPostScope);
+  const readScope = useBoardWriteStore((s) => s.readScope);
+  const setReadScope = useBoardWriteStore((s) => s.setReadScope);
+  // 수정 화면은 지금 글에 걸린 값이 내가 고를 수 없는 값이어도 선택지에 남긴다 (관리자가 바꿔 둔 글 등)
+  const scopeOptions = allowPostScope
+    ? getSelectablePostScopes({ memberType, adminLevel, keep: isEdit ? readScope : undefined })
+    : [];
+  // 새 글에서 고른 범위는 고르는 즉시 기억한다 — 발행하지 않고 나가도 다음 글쓰기가 그 값으로 시작한다.
+  // 수정 화면은 그 글 하나의 값을 고치는 것이라 기억하지 않는다 (익명 체크와 같은 규칙)
+  const myUserId = useAuthStore((s) => s.user?.userId ?? null);
+  const changeReadScope = (scope) => {
+    setReadScope(scope);
+    if (!isEdit) saveLastPostScope(myUserId, boardId, scope);
+  };
+  const scopeField = allowPostScope ? (
+    <PostScopeField value={readScope} onChange={changeReadScope} options={scopeOptions} disabled={busy} />
+  ) : null;
+
+  // 알림을 보낼 수 있는 쪽은 글을 볼 수 있는 쪽까지만이다
+  const pinnedNotify = pinnedNotifyState(
+    boardForNotify(board, readScope),
+    memberType,
+    adminLevel,
+    notifyPinned,
+    notifyPinnedSides
+  );
   const togglePinnedSide = (side, checked) => {
     const next = new Set(pinnedNotify.sides);
     if (checked) next.add(side);
@@ -306,6 +334,8 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
           />
         </div>
 
+        {scopeField}
+
         {/* 익명 게시 */}
         {allowAnonymous && (
           <div className="flex items-center pt-[4px]">
@@ -484,6 +514,8 @@ export default function BoardWriteForm({ boardId, board, enableDraft = false, bu
           />
         </div>
       )}
+
+      {scopeField}
 
       {allowAnonymous && (
         <div className="flex items-center pt-[8px] pb-[4px]">

@@ -18,6 +18,12 @@ import { AUTO_SAVE_INTERVAL_MS, buildDraftBody, draftSignature, isDraftEmpty } f
 import { appendPollToFormData, validatePoll } from '@/lib/poll';
 import { createDraft } from '@/apis/draft';
 import { alertDialog, confirmDialog } from '@/stores/useDialogStore';
+import {
+  POST_SCOPE_MEMBER,
+  boardForNotify,
+  getSelectablePostScopes,
+  loadLastPostScope,
+} from '@/constants/postScope';
 
 const MESSAGE_CLASS = 'px-4 py-12 text-center text-sm text-ink-3 lg:py-20 lg:text-base';
 
@@ -35,6 +41,7 @@ export default function BoardWrite({ boardId }) {
     content,
     categoryId,
     isAnonymous,
+    readScope,
     notifyPinned,
     notifyPinnedSides,
     files,
@@ -42,6 +49,7 @@ export default function BoardWrite({ boardId }) {
     draftAttachments,
     resetForm,
     setIsAnonymous,
+    setReadScope,
     setDraftId,
     promoteFilesToDraft,
   } = useBoardWriteStore();
@@ -78,6 +86,23 @@ export default function BoardWrite({ boardId }) {
     resetForm();
     setIsAnonymous(useAnonymousPrefStore.getState().anonymous);
   }, [resetForm, setIsAnonymous]);
+
+  // 지난번에 고른 공개 범위로 시작한다 (없으면 전체 공개). 계정·게시판별로 이 기기에 기억한다.
+  // 게시판 정책과 내 신분이 확정된 뒤 한 번만 — 그 뒤로는 사용자가 고른 값을 건드리지 않는다.
+  // 신분이 바뀌어 더는 고를 수 없는 값이면 버리고 전체 공개로 시작한다.
+  const userId = useAuthStore((s) => s.user?.userId ?? null);
+  const myMemberType = useAuthStore((s) => s.memberType);
+  const myAdminLevel = useAuthStore((s) => s.adminLevel);
+  const allowPostScope = Boolean(board?.allowPostScope);
+  const scopeRestoredRef = useRef(false);
+  useEffect(() => {
+    if (scopeRestoredRef.current || !allowPostScope || !userId) return;
+    scopeRestoredRef.current = true;
+    const last = loadLastPostScope(userId, boardId);
+    if (last && getSelectablePostScopes({ memberType: myMemberType, adminLevel: myAdminLevel }).includes(last)) {
+      setReadScope(last);
+    }
+  }, [allowPostScope, userId, myMemberType, myAdminLevel, boardId, setReadScope]);
 
   // 임시저장 요청 본문을 '지금 화면 값'으로 만든다.
   // 폼 값을 인자나 클로저로 받지 않고 스토어에서 그때그때 읽는다 —
@@ -129,11 +154,18 @@ export default function BoardWrite({ boardId }) {
       // '중요' 글 알림 — 보낼 쪽(재학생/동문회/전체). 서버는 중요가 아니면 무시한다
       if (categoryId) {
         const { memberType, adminLevel } = useAuthStore.getState();
-        const { target } = pinnedNotifyState(board, memberType, adminLevel, notifyPinned, notifyPinnedSides);
+        const { target } = pinnedNotifyState(
+          boardForNotify(board, readScope),
+          memberType,
+          adminLevel,
+          notifyPinned,
+          notifyPinnedSides
+        );
         formData.append('notify', String(target !== 'NONE'));
         formData.append('notifyTarget', target);
       }
       if (board?.allowAnonymous) formData.append('isAnonymous', String(Boolean(isAnonymous)));
+      if (allowPostScope) formData.append('readScope', readScope || POST_SCOPE_MEMBER);
       if (board?.allowAttachment) {
         // 임시저장을 거친 첨부는 이미 서버에 올라가 있다 → id 로 연결한다
         draftAttachments.forEach((file) => {

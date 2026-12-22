@@ -6,7 +6,8 @@ import axiosInstance from '@/apis/axiosInstance';
 // ─────────────────────────── 게시판 ───────────────────────────
 
 // 1. 사이드바 게시판 목록 (GET /api/user/boards) [MEMBER]
-//    응답: [{ boardId, boardName, displayOrder }]
+//    응답: [{ boardId, boardName, displayOrder, ..., allowPostScope }]
+//    allowPostScope=true 인 게시판만 글별 공개 범위(readScope)를 쓴다 — 글쓰기 선택·목록 필터·전용 글 표시
 //    현재 로그인한 사람이 열람 가능한 게시판만 내려온다 — FE 메뉴는 이 API 로 그린다
 //    displayOrder 오름차순으로 정렬해서 돌려준다 (서버 순서에 기대지 않는다)
 export const getBoards = async () => {
@@ -27,10 +28,13 @@ export const getBoardCategories = async (boardId) => {
 // ─────────────────────────── 게시글 목록 ───────────────────────────
 
 // 3. 게시글 목록 (GET /api/user/boards/{boardId}/posts) [MEMBER]
-//    쿼리: page, size, categoryId, keyword, sort(created|viewCount)
+//    쿼리: page, size, categoryId, keyword, sort(created|viewCount),
+//          readScope(MEMBER|STUDENT|ALUMNI — 공개 범위 필터, 생략하면 볼 수 있는 글 전부)
 //    응답: { totalPages, totalCount, posts: [{ postId, title, authorName, likeCount,
 //           viewCount, commentCount, categoryName, isPinned, isAnonymous,
-//           hasAttachment, hasImage, created }] }
+//           hasAttachment, hasImage, readScope, created }] }
+//    readScope: MEMBER(전체 공개) / STUDENT(재학생 전용) / ALUMNI(동문회 전용).
+//      내가 볼 수 없는 범위의 글은 서버가 아예 내려주지 않는다 (상세는 404)
 //    익명글 authorName 은 서버가 '익명'으로 마스킹한다
 //    hasAttachment(클립 아이콘)는 첨부 목록 파일만 기준 — 본문 인라인 이미지는 제외
 //    hasImage(이미지 아이콘)는 본문에 넣은 이미지가 살아 있을 때만 true (PM 2026-12-09)
@@ -51,7 +55,7 @@ export const getTopPosts = async (boardId, num) => {
 
 // 5. 게시글 상세 (GET /api/user/boards/{boardId}/posts/{postId}) [MEMBER]
 //    응답: { postId, boardId, title, content, userId, authorName, categoryName,
-//           isAnonymous, isPinned, viewCount, likeCount, isLiked, commentCount,
+//           isAnonymous, isPinned, readScope, viewCount, likeCount, isLiked, commentCount,
 //           created, updated, prevPost, nextPost, attachments, attachmentCount }
 //    댓글 본문은 내려오지 않는다 → comment.js 의 목록 API 로 따로 조회
 //    prevPost/nextPost 는 첫 글·마지막 글이면 null

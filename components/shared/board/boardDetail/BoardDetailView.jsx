@@ -133,6 +133,7 @@ export default function BoardDetailView({ boardId, postId, sort = 'created', lis
             title={post.title}
             date={post.created}
             viewCount={post.viewCount}
+            readScope={post.readScope}
             author={post.authorName}
             authorId={post.userId}
           />

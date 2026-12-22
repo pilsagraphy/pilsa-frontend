@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 
 import { ROUTES } from '@/constants/routes';
 import CategoryBadge from './CategoryBadge';
+import PostScopeTag from '@/components/shared/board/postScope/PostScopeTag';
 
 // 모바일 전용 목록 아이템 (피그마 기준)
 // - 윗줄: 칩(공지=검정 채움 / 카테고리=흰 바탕 테두리) + 제목(말줄임)
@@ -65,8 +66,11 @@ export default function PostRowMobile({ post, boardId, listQuery = '', allowComm
             {post.commentCount?.toLocaleString() ?? 0}
           </span>
         )}
-        {/* 날짜는 글쓴이 아래 오른쪽 끝 — 마이페이지 카드와 같은 자리 */}
-        <span className="ml-auto shrink-0">{formattedDate}</span>
+        {/* 날짜는 글쓴이 아래 오른쪽 끝 — 마이페이지 카드와 같은 자리. 전용 글 표시는 그 바로 앞 */}
+        <span className="ml-auto flex shrink-0 items-center gap-[10px]">
+          <PostScopeTag readScope={post.readScope} />
+          {formattedDate}
+        </span>
       </div>
     </div>
   );
